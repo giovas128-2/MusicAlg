@@ -10,7 +10,6 @@ import {colors as c} from '../src/theme';
 const sections=[
   {id:'resumen',label:'Dashboard',icon:'▦',permission:'stats:view'},
   {id:'canciones',label:'Canciones',icon:'♫',permission:'songs:delete'},
-  {id:'referencias',label:'Electrónica',icon:'♬',permission:'stats:view'},
   {id:'generos',label:'Géneros',icon:'◈',permission:'genres:manage'},
   {id:'usuarios',label:'Usuarios',icon:'♙',permission:'users:manage'},
   {id:'empleados',label:'Empleados',icon:'▤',permission:'employees:manage'},
@@ -107,7 +106,7 @@ export default function Admin(){
   },[ready,staffRole,user?.rol,user?.permisos?.join(','),view]);
 
   const routes={
-    resumen:'/admin/stats',canciones:'/admin/catalog',referencias:'/admin/references',generos:'/admin/genres',
+    resumen:'/admin/stats',canciones:'/admin/catalog',generos:'/admin/genres',
     usuarios:'/admin/users',empleados:'/admin/employees',solicitudes:'/admin/submissions'
   };
   useEffect(()=>{
@@ -213,7 +212,7 @@ export default function Admin(){
           <Text style={styles.sectionTitle}>♫  Referencias de electrónica: {fmt(data.referencias)}</Text>
           <Text style={styles.description}>Fichas de temas famosos para consulta. No cuentan como canciones publicadas porque aún no tienen audio autorizado.</Text>
         </View>
-        <Press compact secondary onPress={()=>navigate('referencias')}>Ver catálogo →</Press>
+        <Press compact secondary onPress={()=>navigate('canciones')}>Ver en Canciones →</Press>
       </Box>
       <View style={[styles.columns,desktop&&{flexDirection:'row'}]}>
         <Box style={styles.column}>
@@ -241,11 +240,17 @@ export default function Admin(){
         </Box>
       </View>
       <Box>
-        <Text style={styles.sectionTitle}>Canciones recientes</Text>
+        <Text style={styles.sectionTitle}>Novedades del catálogo</Text>
+        <Text style={styles.description}>Las grabaciones publicadas y las fichas musicales son tipos de contenido diferentes.</Text>
+        {!!data.recientes?.length&&<Text style={styles.catalogSubheading}>Canciones registradas</Text>}
         {(data.recientes||[]).map(s=><Item key={s.id} title={s.nombre} description={`${s.artista} · ${date(s.fecha)}`}>
           <Status value={s.estado}/>
         </Item>)}
-        {!data.recientes?.length&&<NoData>Las canciones publicadas aparecerán aquí.</NoData>}
+        {!!data.referenciasRecientes?.length&&<Text style={[styles.catalogSubheading,{marginTop:16}]}>Fichas informativas recientes</Text>}
+        {(data.referenciasRecientes||[]).map(s=><Item key={s.id} icon="♬" title={s.nombre} description={`${s.artista} · ${s.genero||'Electrónica'}`}>
+          <Status value="sin audio"/>
+        </Item>)}
+        {!data.recientes?.length&&!data.referenciasRecientes?.length&&<NoData>Los registros del catálogo aparecerán aquí.</NoData>}
       </Box>
       <Box>
         <Text style={styles.sectionTitle}>Actividad administrativa</Text>
@@ -253,39 +258,20 @@ export default function Admin(){
         {!data.actividad?.length&&<NoData>No hay acciones registradas.</NoData>}
       </Box>
     </>;
-    if(view==='referencias')return <Box>
-      <Text style={styles.sectionTitle}>Catálogo informativo de electrónica</Text>
-      <Text style={styles.description}>Aquí aparecen las referencias musicales que preparaste. No son canciones reproducibles: solo llevan nombre, artista y código QR informativo. Para publicar audio o portadas se requieren permisos.</Text>
-      <View style={styles.referencesInfo}>
-        <Text style={styles.referencesCount}>{fmt(items.length)}</Text>
-        <View style={{flex:1,minWidth:0}}>
-          <Text style={styles.itemTitle}>Fichas registradas en MongoDB</Text>
-          <Text style={styles.itemDescription}>Colección: referenciasMusicales · Independiente de canciones publicadas</Text>
-        </View>
-      </View>
-      {user.rol==='superadmin'&&<View style={styles.referenceActions}>
-        <Press onPress={loadStarterReferences} disabled={busy} compact>＋ Cargar 10 referencias iniciales</Press>
-        <Text style={styles.muted}>Carga segura: conserva las fichas existentes, no duplica registros y no descarga música.</Text>
-      </View>}
-      {items.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
-        description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
-        <View style={styles.referenceDetails}>
-          <Status value={r.estadoAudio==='autorizado'?'autorizado':'sin audio'}/>
-          <Text style={styles.muted}>QR: {r.qrCodigo||'Pendiente'}</Text>
-        </View>
-      </Item>)}
-      {!items.length&&<NoData>El catálogo informativo todavía está vacío. {user.rol==='superadmin'?'Pulsa «Cargar 10 referencias iniciales» para registrarlas.':'El superadministrador puede cargar el catálogo inicial.'}</NoData>}
-    </Box>;
     if(view==='canciones'){
       const textFilter=filter.trim().toLocaleLowerCase('es');
       const includesSearch=record=>JSON.stringify(record).toLocaleLowerCase('es').includes(textFilter);
-      const publishedSongs=(data.songs||[]).filter(includesSearch);
+      const catalogSongs=(data.songs||[]).filter(includesSearch);
       const references=(data.references||[]).filter(includesSearch);
       return <Box>
         <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
         <Text style={styles.description}>Aquí aparece toda la música catalogada, incluida Electrónica. Las fichas informativas no contienen audio ni pueden desactivarse como canciones publicadas.</Text>
-        <Text style={styles.catalogSubheading}>♫  Canciones con audio ({publishedSongs.length})</Text>
-        {publishedSongs.map(song=><Item key={song._id} title={song.nombre} description={`${song.artistaNombre||'—'} · ${song.generoId?.nombre||'Sin género'}`}>
+        {user.rol==='superadmin'&&<View style={styles.referenceActions}>
+          <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Cargar 10 fichas iniciales</Press>
+          <Text style={styles.muted}>Esta carga no duplica registros y no incorpora audio ni portadas ajenas.</Text>
+        </View>}
+        <Text style={styles.catalogSubheading}>♫  Grabaciones registradas ({catalogSongs.length})</Text>
+        {catalogSongs.map(song=><Item key={song._id} title={song.nombre} description={`${song.artistaNombre||'—'} · ${song.generoId?.nombre||'Sin género'}`}>
           <View style={styles.actions}><Status value={song.estado}/>
             {song.estado!=='desactivada'&&<Press compact danger disabled={busy}
               onPress={()=>run(()=>request(`/admin/songs/${song._id}`,{token,method:'DELETE'}),'Canción desactivada.',`¿Desactivar «${song.nombre}»?`)}>
@@ -293,7 +279,7 @@ export default function Admin(){
             </Press>}
           </View>
         </Item>)}
-        {!publishedSongs.length&&<Text style={styles.muted}>No hay canciones con archivo de audio en esta búsqueda.</Text>}
+        {!catalogSongs.length&&<Text style={styles.muted}>No hay grabaciones registradas en esta búsqueda.</Text>}
         <Text style={[styles.catalogSubheading,{marginTop:24}]}>♬  Fichas informativas ({references.length})</Text>
         {references.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
           description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
@@ -441,7 +427,7 @@ export default function Admin(){
           </View>
           {!!error&&<View style={styles.error}><Text style={styles.errorText}>{error}</Text></View>}
           {!!notice&&<View style={styles.notice}><Text style={styles.noticeText}>{notice}</Text></View>}
-          {['canciones','referencias','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
+          {['canciones','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
             placeholder="Buscar en esta sección…" placeholderTextColor={c.muted}
             accessibilityLabel="Buscar registros" value={filter} onChangeText={setFilter} style={styles.search}/>}
           {content()}
