@@ -4,12 +4,12 @@ Esta es una **herramienta de demostración local para la laptop**, integrada en 
 
 ## Instrucciones en Windows
 
-1. Deja los archivos MP3 en la carpeta que ya tienes: **Descargas/canciones**. No es necesario renombrarlos ni copiarlos al repositorio.
+1. Mantén los 25 MP3 en la carpeta privada que ya creaste, `backend/local-assets/demo-audio/` del proyecto original. Esa carpeta está ignorada por Git y no debe enviarse al servidor público.
 2. Inicia el backend habitual con `npm run dev` desde `backend`.
 3. Inicia Expo con `npx expo start -c` desde `mobile`, presiona `w` para abrir el navegador.
 4. Inicia sesión en MusicAlg como usuario normal. Abre **Explorar > Probar mis MP3 locales en esta laptop**.
-5. En **Selecciona tus 25 MP3**, abre el selector, entra a **Descargas > canciones**, presiona **Ctrl + A** y luego **Abrir**. También puedes seleccionar varios archivos desde cualquier otra carpeta.
-6. La aplicación consulta las 25 fichas ya guardadas en MongoDB y compara **artista principal + título** contra cada nombre de archivo. Debería indicar **25/25** si los nombres se parecen a los de las capturas.
+5. Pulsa **Elegir carpeta demo-audio**. En Windows navega al proyecto original → **backend → local-assets → demo-audio**; selecciona la carpeta y confirma. El navegador puede pedir permiso para leer sus archivos: se quedan en tu computadora. Como alternativa puedes usar el segundo selector para elegir MP3 individuales.
+6. La aplicación consulta las 25 fichas ya guardadas en MongoDB y compara **artista principal + título** contra cada nombre de archivo en la carpeta seleccionada. Debería indicar **25/25** si los nombres se parecen a los de las capturas.
 7. Si un archivo no se reconoce, aparece en **Archivos que necesitan revisión**. Selecciona manualmente a qué canción corresponde.
 8. En **Tus canciones de electrónica**, pulsa **▶ Escuchar** para probar el audio. El reproductor HTML incluye barra de duración, volumen, pausa y progreso; al finalizar, avanza a la siguiente canción que esté seleccionada.
 
@@ -17,9 +17,9 @@ No hay que ejecutar de nuevo el `seed` ni duplicar canciones.
 
 ## Privacidad y funcionamiento
 
-- El navegador abre los archivos solamente después de que los seleccionas.
+- **Por seguridad, el navegador no puede leer una carpeta del disco automáticamente sin tu permiso**. Solo necesitas seleccionar la carpeta `demo-audio` una vez por sesión.
 - El reproductor crea una **URL temporal de tipo `blob:`** con `URL.createObjectURL(file)`. El audio se reproduce desde el dispositivo y **no pasa por Express, MongoDB, Backblaze B2, ni ninguna API de subida**.
-- El selector no guarda ni envía los archivos. Solo guarda referencias temporales en la memoria de la página mientras esté abierta.
+- Ninguno de los dos selectores guarda ni envía los archivos. Si Chrome/Edge usa el texto «Cargar archivos», se refiere a dar acceso local al selector; esta implementación no hace ninguna subida de audio.
 - Si recargas, cierras la pestaña o regresas después, vuelve a seleccionar los archivos. Esto es intencional.
 - La barra inferior y el reproductor global original de MusicAlg siguen dedicados a **grabaciones propias/autorizadas**. La función de MP3 local es una demostración independiente.
 - En Android Expo Go se muestra una explicación; el selector de archivos y reproductor local de esta fase son únicamente para navegador en laptop.
@@ -43,4 +43,4 @@ npm run check:local-audio
 npx expo start -c
 ```
 
-La primera orden comprueba coincidencias de nombres de los 25 temas, incluyendo los dos `Alone` de diferentes artistas. GitHub Actions también compila Expo Web y Android.
+La primera orden comprueba coincidencias de nombres de los 25 temas, incluyendo los dos `Alone` de diferentes artistas. GitHub Actions también compila Expo Web y Android. La carpeta seleccionada no queda guardada tras cerrar la página.
