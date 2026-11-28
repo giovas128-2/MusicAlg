@@ -149,7 +149,7 @@ app.get('/api/referencias/electronica/:clave',asyncRoute(async(req,res)=>{
   const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)})
     .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo').lean();
   if(!item)fail('Ficha de referencia no encontrada.',404);
-  res.json({referencia:item});
+  res.json({referencia:item,qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))});
 }));
 // QR generado localmente, gratis: apunta a una ficha informativa (nunca a audio sin licencia).
 // Requiere una URL pública real de MusicAlg; localhost no sirve para compartir por QR.
