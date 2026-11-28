@@ -11,7 +11,8 @@ export default function Home(){
  return <MusicScreen><View style={styles.top}><Text style={styles.brand}>♫ Music<Text style={{color:c.aqua}}>Alg</Text></Text><Text style={styles.welcome}>¡Hola, {user?.nombre||'melómano'}!</Text><Text style={styles.sub}>Bienvenido a tu espacio musical.</Text></View>
   <Panel style={styles.hero}><Text style={styles.kicker}>DESCUBRE TU SONIDO</Text><Text style={styles.heroTitle}>La música que te acompaña.</Text><Text style={styles.heroSub}>Explora canciones, encuentra artistas y crea algo único.</Text><ActionButton style={{alignSelf:'flex-start',paddingHorizontal:19}} onPress={()=>router.push('/(tabs)/search')}>Explorar canciones  →</ActionButton></Panel>
   <Heading subtitle="Últimas canciones publicadas">Nuevos lanzamientos</Heading>
-  {loading&&<ActivityIndicator color={c.aqua}/>} {!!error&&<Text style={styles.error}>{error}</Text>}
+  {loading&&<ActivityIndicator color={c.aqua}/>}
+  {!!error&&<Text style={styles.error}>{error}</Text>}
   {songs.map(s=><SongRow key={s._id} song={s} onPress={m=>Alert.alert('MusicAlg',m)}/>)}
   {!loading&&!songs.length&&<Empty icon="♫">Todavía no hay canciones publicadas. Los usuarios pueden subir música desde «Mis canciones» para su revisión.</Empty>}
  </MusicScreen>;
