@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
+import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions,Platform} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useSession} from '../../src/session';
 import {request} from '../../src/api';
@@ -76,6 +76,15 @@ export default function Search(){
         placeholderTextColor={c.muted} style={styles.searchInput}/>
       {!!query&&<TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={()=>setQuery('')} style={styles.clear}><Text style={{color:c.ink,fontSize:20}}>×</Text></TouchableOpacity>}
     </View>
+    {Platform.OS==='web'&&<TouchableOpacity accessibilityRole="button"
+      onPress={()=>router.push('/demo-local')} style={styles.localDemoLink}>
+      <View style={styles.localDemoIcon}><Text style={{color:c.aqua,fontSize:27}}>♫</Text></View>
+      <View style={{flex:1,minWidth:0}}>
+        <Text style={styles.localDemoTitle}>Probar mis MP3 locales en esta laptop</Text>
+        <Text style={styles.localDemoSub}>Selecciona los 25 archivos para escucharlos aquí. No se suben ni se publican.</Text>
+      </View>
+      <Text style={{fontSize:25,color:c.aqua}}>›</Text>
+    </TouchableOpacity>}
     <View style={styles.filters}>{tabs.map(t=><Pill key={t} label={t} active={tab===t} onPress={()=>setTab(t)}/>)}</View>
     <ErrorText message={error}/>
     {!term&&<Section title="Explorar por género" subtitle="Filtra el catálogo por el estilo que más te gusta.">
@@ -133,6 +142,11 @@ export default function Search(){
   </MusicScreen>;
 }
 const styles=StyleSheet.create({
+  localDemoLink:{flexDirection:'row',alignItems:'center',gap:13,padding:14,marginBottom:18,
+    borderRadius:16,borderWidth:1,borderColor:'#2E7968',backgroundColor:'#0F342F'},
+  localDemoIcon:{width:50,height:50,borderRadius:13,backgroundColor:'#19483F',alignItems:'center',justifyContent:'center'},
+  localDemoTitle:{fontSize:15,fontWeight:'900',color:c.ink},
+  localDemoSub:{fontSize:11,color:ink.muted,lineHeight:18,marginTop:5},
   catalogHeading:{fontSize:16,fontWeight:'900',color:c.ink,marginBottom:10},
   references:{marginTop:15},
   referencesInfo:{color:ink.muted,fontSize:12,lineHeight:19,marginBottom:11},
