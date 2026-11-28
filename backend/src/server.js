@@ -44,6 +44,21 @@ function artistForClient(record,req){
   }
   return artist;
 }
+// Portadas conceptuales opcionales que se guardan solo en la computadora escolar.
+const coverDir=fileURLToPath(new URL('../local-assets/albums/',import.meta.url));
+app.use('/api/album-covers',express.static(coverDir,{
+  index:false,maxAge:'1h',
+  setHeaders(res){res.setHeader('Cross-Origin-Resource-Policy','cross-origin');}
+}));
+function albumForClient(record,req){
+  const album=record?.toObject?record.toObject():{...record};
+  if(typeof album.slug==='string'&&/^[a-z0-9-]+$/.test(album.slug)&&
+      existsSync(join(coverDir,album.slug+'.png'))){
+    album.portadaUrl=`${req.protocol}://${req.get('host')}/api/album-covers/${album.slug}.png`;
+    album.portadaConceptual=true;
+  }
+  return album;
+}
 app.use('/api/auth', rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false}));
 const asyncRoute = f => (req,res,next) => Promise.resolve(f(req,res,next)).catch(next);
 const fail = (message,status=400) => { const err=new Error(message);err.status=status;throw err; };
@@ -112,28 +127,39 @@ app.get('/api/genres',asyncRoute(async(_req,res)=>res.json(await Genero.find({ac
 // Listener discovery uses MusicAlg's own authorized catalog.
 // No external streaming provider or placeholder data is injected.
 app.get('/api/artists',auth,asyncRoute(async(req,res)=>{
-  const artists=await Artista.find({estado:'activo'}).select('nombreArtistico descripcion fotoUrl slug generos').sort({nombreArtistico:1}).limit(100).lean();
+  const artists=await Artista.find({estado:'activo'}).select('nombreArtistico descripcion fotoUrl slug pais estilos generos').sort({nombreArtistico:1}).limit(100).lean();
   res.json(artists.map(a=>artistForClient(a,req)));
 }));
 app.get('/api/artists/:id',auth,asyncRoute(async(req,res)=>{
   const artist=await Artista.findOne({_id:asId(req.params.id),estado:'activo'}).lean();
   if(!artist)fail('Artista no encontrado.',404);
   const [albums,songs,references]=await Promise.all([
-    Album.find({artistaId:artist._id}).sort({fechaLanzamiento:-1}).select('nombre portadaUrl descripcion fechaLanzamiento').lean(),
+    Album.find({artistaId:artist._id}).sort({fechaLanzamiento:-1}).select('nombre portadaUrl descripcion fechaLanzamiento slug anio tipo origen').lean(),
     Cancion.find({artistaId:artist._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).limit(50).lean(),
-    ReferenciaMusical.find({artistaId:artist._id}).select('clave nombre artistaNombre genero estadoAudio').sort({nombre:1}).limit(100).lean()
+    ReferenciaMusical.find({artistaId:artist._id}).select('clave nombre artistaNombre genero estadoAudio albumId album anio').sort({nombre:1}).limit(100).lean()
   ]);
-  res.json({artist:artistForClient(artist,req),albums,songs,references});
+  res.json({artist:artistForClient(artist,req),albums:albums.map(a=>albumForClient(a,req)),songs,references});
 }));
-app.get('/api/albums',auth,asyncRoute(async(_req,res)=>{
-  const albums=await Album.find().sort({fechaLanzamiento:-1,createdAt:-1}).populate('artistaId','nombreArtistico').limit(100).lean();
-  res.json(albums);
+app.get('/api/albums',auth,asyncRoute(async(req,res)=>{
+  const albums=await Album.find().sort({anio:-1,fechaLanzamiento:-1,createdAt:-1})
+    .populate('artistaId','nombreArtistico fotoUrl slug').limit(100).lean();
+  res.json(albums.map(album=>({
+    ...albumForClient(album,req),
+    artistaId:album.artistaId?artistForClient(album.artistaId,req):null
+  })));
 }));
 app.get('/api/albums/:id',auth,asyncRoute(async(req,res)=>{
-  const album=await Album.findById(asId(req.params.id)).populate('artistaId','nombreArtistico fotoUrl').lean();
+  const album=await Album.findById(asId(req.params.id))
+    .populate('artistaId','nombreArtistico fotoUrl slug pais estilos').lean();
   if(!album)fail('Álbum no encontrado.',404);
-  const songs=await Cancion.find({albumId:album._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:1}).lean();
-  res.json({album,songs});
+  const [songs,references]=await Promise.all([
+    Cancion.find({albumId:album._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:1}).lean(),
+    ReferenciaMusical.find({albumId:album._id}).select('clave nombre artistaNombre anio genero estadoAudio').sort({nombre:1}).limit(100).lean()
+  ]);
+  res.json({
+    album:{...albumForClient(album,req),artistaId:album.artistaId?artistForClient(album.artistaId,req):null},
+    songs,references
+  });
 }));
 app.get('/api/me/recent',auth,asyncRoute(async(req,res)=>{
   const played=await Historial.find({usuarioId:req.user._id}).sort({createdAt:-1}).limit(80)
@@ -162,19 +188,26 @@ app.patch('/api/me/notifications/:id/read',auth,asyncRoute(async(req,res)=>{
 // Catálogo manual de referencia: los registros NO son reproducibles sin licencia.
 app.get('/api/referencias/electronica',asyncRoute(async(req,res)=>{
   const entries=await ReferenciaMusical.find({genero:'Electrónica'})
-    .select('clave nombre artistaNombre artistaId genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
-    .sort({artistaNombre:1,nombre:1}).limit(100).populate('artistaId','nombreArtistico slug fotoUrl').lean();
+    .select('clave nombre artistaNombre artistaId albumId genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
+    .sort({artistaNombre:1,nombre:1}).limit(100)
+    .populate('artistaId','nombreArtistico slug fotoUrl')
+    .populate('albumId','nombre slug tipo anio portadaUrl').lean();
   res.set('Cache-Control','private, max-age=60').json(entries.map(entry=>({
-    ...entry,artistaId:entry.artistaId?artistForClient(entry.artistaId,req):null
+    ...entry,artistaId:entry.artistaId?artistForClient(entry.artistaId,req):null,
+    albumId:entry.albumId?albumForClient(entry.albumId,req):null
   })));
 }));
 app.get('/api/referencias/electronica/:clave',asyncRoute(async(req,res)=>{
   const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)})
-    .select('clave nombre artistaNombre artistaId genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
-    .populate('artistaId','nombreArtistico slug fotoUrl').lean();
+    .select('clave nombre artistaNombre artistaId albumId genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
+    .populate('artistaId','nombreArtistico slug fotoUrl')
+    .populate('albumId','nombre slug tipo anio portadaUrl').lean();
   if(!item)fail('Ficha de referencia no encontrada.',404);
   res.json({
-    referencia:{...item,artistaId:item.artistaId?artistForClient(item.artistaId,req):null},
+    referencia:{...item,
+      artistaId:item.artistaId?artistForClient(item.artistaId,req):null,
+      albumId:item.albumId?albumForClient(item.albumId,req):null
+    },
     qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))
   });
 }));
