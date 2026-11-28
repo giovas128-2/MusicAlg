@@ -142,7 +142,8 @@ export function LocalAudioProvider({children}){
   const seek=useCallback(seconds=>{
     if(audioRef.current&&Number.isFinite(seconds)){
       audioRef.current.currentTime=Math.max(0,Math.min(seconds,audioRef.current.duration||seconds));
-      setStatus(prev=>({...prev,currentTime:audioRef.current.currentTime}));
+      const currentTime=Number(audioRef.current.currentTime)||0;
+      setStatus(prev=>({...prev,currentTime}));
     }
   },[]);
   const stop=useCallback(()=>{
@@ -162,8 +163,16 @@ export function LocalAudioProvider({children}){
   return <Context.Provider value={value}>
     {children}
     <audio ref={audioRef} preload="metadata" style={{display:'none'}}
-      onTimeUpdate={e=>setStatus(prev=>({...prev,currentTime:e.currentTarget.currentTime||0}))}
-      onDurationChange={e=>setStatus(prev=>({...prev,duration:Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0}))}
+      onTimeUpdate={e=>{
+        // React clears currentTarget after dispatch. Read it BEFORE scheduling a state update.
+        const currentTime=Number(e.currentTarget?.currentTime)||0;
+        setStatus(prev=>({...prev,currentTime}));
+      }}
+      onDurationChange={e=>{
+        const rawDuration=Number(e.currentTarget?.duration);
+        const duration=Number.isFinite(rawDuration)?rawDuration:0;
+        setStatus(prev=>({...prev,duration}));
+      }}
       onPlay={()=>setStatus(prev=>({...prev,playing:true}))}
       onPause={()=>setStatus(prev=>({...prev,playing:false}))}
       onEnded={()=>advance(1)}
