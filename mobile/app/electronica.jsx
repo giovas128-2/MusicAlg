@@ -31,7 +31,7 @@ export default function Electronica(){
      {entries.map((song,i)=><TouchableOpacity accessibilityRole="button" key={song.clave}
         onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:song.clave}})}
         style={styles.card}>
-        <Cover size="100%" uri={song.estadoPortada==='autorizada'?song.portadaUrl:undefined}
+        <Cover size="100%" uri={song.estadoPortada==='autorizada'?song.portadaUrl:song.artistaId?.fotoUrl}
           style={styles.cover} index={i}/>
         <Text numberOfLines={2} style={styles.songTitle}>{song.nombre}</Text>
         <Text numberOfLines={2} style={styles.artist}>{song.artistaNombre}</Text>
