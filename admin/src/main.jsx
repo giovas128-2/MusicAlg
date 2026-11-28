@@ -71,6 +71,7 @@ function App(){
   const [correo,setCorreo] = useState('');
   const [password,setPassword] = useState('');
   const [view,setView] = useState('resumen');
+  const [navOpen,setNavOpen] = useState(false);
   const [query,setQuery] = useState('');
   const [message,setMessage] = useState('');
   const [busy,setBusy] = useState(false);
@@ -132,7 +133,7 @@ function App(){
     }catch(e){setMessage(e.message);}finally{setBusy(false);}
   }
   const json=(method,body)=>({method,body:JSON.stringify(body)});
-  function navigate(next){setView(next);setQuery('');setMessage('');}
+  function navigate(next){setView(next);setQuery('');setMessage('');setNavOpen(false);}
   const isOwner=user?.rol==='superadmin';
   const q=query.trim();
   const filteredSongs=useMemo(()=>songs.filter(s=>(!genreFilter||String(s.generoId?._id||s.generoId)===genreFilter) && (!q || [s.nombre,s.artistaNombre,s.generoId?.nombre,s.estado].some(t=>matches(t,q)))),[songs,genreFilter,q]);
@@ -216,14 +217,15 @@ function App(){
   </table>{!list.length&&<Empty>No hay canciones que coincidan con esta consulta.</Empty>}</div>;
 
   return <div className="shell">
-    <aside className="sidebar">
-      <div className="brand"><span className="brand-note">♫</span> Music<span>Alg</span></div>
+    {navOpen&&<button type="button" className="mobile-nav-backdrop" aria-label="Cerrar menú de navegación" onClick={()=>setNavOpen(false)}/>}
+    <aside id="musicalg-navigation" className={`sidebar ${navOpen?'is-open':''}`}>
+      <div className="sidebar-brand-row"><div className="brand"><span className="brand-note">♫</span> Music<span>Alg</span></div><button type="button" className="mobile-close" aria-label="Cerrar menú" onClick={()=>setNavOpen(false)}>×</button></div>
       <small className="eyebrow nav-caption">ADMINISTRACIÓN</small>
       <nav aria-label="Panel principal">{menu.map(item=><button key={item.id} className={`nav-item ${view===item.id?'active':''}`} aria-current={view===item.id?'page':undefined} onClick={()=>navigate(item.id)}><span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.title}</span>{item.id==='solicitudes'&&Number(stats.pendientes)>0&&<span className="nav-count">{stats.pendientes}</span>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="profile-row"><div className="avatar" aria-hidden="true">{user?.nombre?.[0]?.toUpperCase()||'A'}</div><div><strong>{user?.nombre||'Administrador'}</strong><small>{user?.rol}</small></div></div><button className="logout" onClick={logout}>↪  Cerrar sesión</button></div>
     </aside>
     <main className="main-content">
-      <div className="topbar"><label className="global-search"><span aria-hidden="true">⌕</span><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar en esta sección..." aria-label="Buscar en esta sección"/><kbd>Ctrl + K</kbd></label><div className="top-actions"><button className="square-btn" title="Ver solicitudes" onClick={()=>navigate('solicitudes')}>✉{Number(stats.pendientes)>0&&<i/>}</button><button className="avatar-mini" title="Ver configuración" onClick={()=>navigate('configuracion')}>{user?.nombre?.[0]?.toUpperCase()||'A'}</button></div></div>
+      <div className="topbar"><button type="button" className="mobile-menu-button" aria-label="Abrir menú de navegación" aria-expanded={navOpen} aria-controls="musicalg-navigation" onClick={()=>setNavOpen(true)}>☰<span>Menú</span></button><label className="global-search"><span aria-hidden="true">⌕</span><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar en esta sección..." aria-label="Buscar en esta sección"/><kbd>Ctrl + K</kbd></label><div className="top-actions"><button className="square-btn" title="Ver solicitudes" onClick={()=>navigate('solicitudes')}>✉{Number(stats.pendientes)>0&&<i/>}</button><button className="avatar-mini" title="Ver configuración" onClick={()=>navigate('configuracion')}>{user?.nombre?.[0]?.toUpperCase()||'A'}</button></div></div>
       <header className="page-header"><div><div className="accent-bar"/><h1>{pageTitle[view]}</h1><p>{view==='resumen'?'Control administrativo de MusicAlg':'Gestiona esta sección con claridad y seguridad'}</p></div><button className="outline" disabled={busy} onClick={()=>action(()=>refresh(),'Datos actualizados.')}>↻  Actualizar</button></header>
       {message&&<div className="alert" role="status"><span>{message}</span><button aria-label="Cerrar mensaje" onClick={()=>setMessage('')}>×</button></div>}
       {view==='resumen'&&<>
