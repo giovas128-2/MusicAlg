@@ -25,7 +25,7 @@ export default function ArtistDetail(){
          <Text style={styles.count}>{songs.length} canciones publicadas · {albums.length} álbumes</Text>
        </View>
      </View>
-     <Section title="Canciones del artista">{songs.length?songs.map((s,i)=><SongLine key={s._id} song={s} index={i} onError={setError}/>):
+     <Section title="Canciones del artista">{songs.length?songs.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={songs} onError={setError}/>):
        <EmptyPanel title="Aún no hay canciones publicadas" description="Las publicaciones de este artista aparecerán aquí."/>}</Section>
      {!!albums.length&&<Section title="Álbumes"><Grid>{albums.map((a,i)=><AlbumTile key={a._id} album={{...a,artistaId:artist}} index={i}
         onPress={()=>router.push({pathname:'/album/[id]',params:{id:a._id}})}/>)}</Grid></Section>}
