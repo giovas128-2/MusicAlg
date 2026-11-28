@@ -8,6 +8,7 @@ import { rateLimit } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 import { Usuario, Empleado, Genero, Artista, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
 import { subirAudio, crearEnlaceTemporal } from './storage.js';
@@ -138,17 +139,29 @@ app.patch('/api/me/notifications/:id/read',auth,asyncRoute(async(req,res)=>{
   res.json({ok:true});
 }));
 // Catálogo manual de referencia: los registros NO son reproducibles sin licencia.
-app.get('/api/referencias/electronica',auth,asyncRoute(async(_req,res)=>{
+app.get('/api/referencias/electronica',asyncRoute(async(_req,res)=>{
   const entries=await ReferenciaMusical.find({genero:'Electrónica'})
     .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
     .sort({artistaNombre:1,nombre:1}).limit(100).lean();
   res.set('Cache-Control','private, max-age=60').json(entries);
 }));
-app.get('/api/referencias/electronica/:clave',auth,asyncRoute(async(req,res)=>{
+app.get('/api/referencias/electronica/:clave',asyncRoute(async(req,res)=>{
   const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)})
     .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo').lean();
   if(!item)fail('Ficha de referencia no encontrada.',404);
   res.json({referencia:item});
+}));
+// QR generado localmente, gratis: apunta a una ficha informativa (nunca a audio sin licencia).
+// Requiere una URL pública real de MusicAlg; localhost no sirve para compartir por QR.
+app.get('/api/referencias/electronica/:clave/qr.png',asyncRoute(async(req,res)=>{
+  const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)}).select('clave').lean();
+  if(!item)fail('Ficha de referencia no encontrada.',404);
+  const appUrl=String(process.env.PUBLIC_APP_URL||'').trim();
+  if(!/^https?:\/\//i.test(appUrl))fail('Configura PUBLIC_APP_URL para generar el QR público.',503);
+  const target=new URL(`/referencia/${encodeURIComponent(item.clave)}`,appUrl.replace(/\/$/,'')+'/');
+  const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
+    color:{dark:'#043B34',light:'#FFFFFF'}});
+  res.type('png').set('Cache-Control','public, max-age=3600').send(png);
 }));
 app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
   const page=Math.max(1,Math.min(1000,Number(req.query.page)||1));
