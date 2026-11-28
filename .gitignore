@@ -21,3 +21,6 @@ build/
 # Archivos de configuración sensibles
 google-services.json
 GoogleService-Info.plist
+
+# Fotos locales del prototipo escolar (no subir a repositorio público)
+backend/local-assets/
