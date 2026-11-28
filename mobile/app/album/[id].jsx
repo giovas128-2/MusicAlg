@@ -15,7 +15,7 @@ export default function AlbumDetail(){
    return()=>{active=false;};},[id,token]);
  if(ready&&!token)return <Redirect href="/login"/>;
  const album=record?.album,songs=record?.songs||[];
- async function play(){if(!songs.length)return;try{await playSong(songs[0]);router.push('/player')}catch(e){setError(e.message)}}
+ async function play(){if(!songs.length)return;try{await playSong(songs[0],songs);router.push('/player')}catch(e){setError(e.message)}}
  return <MusicScreen innerMaxWidth={1060}>
    <TouchableOpacity onPress={()=>router.back()} style={{marginBottom:18}}><Text style={styles.back}>‹  Volver</Text></TouchableOpacity>
    {loading&&<ActivityIndicator color={c.aqua} style={{marginTop:30}}/>}<ErrorText message={error}/>
@@ -32,7 +32,7 @@ export default function AlbumDetail(){
         <TouchableOpacity disabled={!songs.length} onPress={play} style={[styles.button,!songs.length&&{opacity:.45}]}><Text style={styles.buttonText}>▶  Reproducir álbum</Text></TouchableOpacity>
       </View>
     </View>
-    <Section title="Lista de canciones">{songs.length?songs.map((song,i)=><SongLine song={song} key={song._id} index={i} onError={setError}/>):
+    <Section title="Lista de canciones">{songs.length?songs.map((song,i)=><SongLine song={song} key={song._id} index={i} queue={songs} onError={setError}/>):
       <EmptyPanel title="Sin canciones publicadas" description="Este álbum todavía no tiene canciones disponibles."/>}</Section>
    </>}
  </MusicScreen>;
