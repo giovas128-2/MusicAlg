@@ -34,6 +34,7 @@ const artistaSchema = new Schema({
   nombreArtistico: { type: String, required: true, trim: true },
   slug: { type:String, trim:true, unique:true, sparse:true },
   descripcion: String, fotoUrl: String,
+  pais:String, estilos:[String],
   usuarioId: { ...id, ref: 'Usuario' },
   generos: [{ ...id, ref: 'Genero' }],
   estado: { type: String, enum: ['activo','suspendido'], default: 'activo' }
@@ -43,6 +44,11 @@ export const Artista = model('Artista', artistaSchema, 'artistas');
 const albumSchema = new Schema({
   nombre: { type: String, required: true, trim: true },
   artistaId: { ...id, ref: 'Artista', required: true },
+  // slug solo para lanzamientos del catálogo informativo; no afecta álbumes existentes
+  slug: { type:String,trim:true,unique:true,sparse:true },
+  origen: { type:String,enum:['propio','referencia'],default:'propio' },
+  tipo: { type:String,enum:['album','ep','sencillo'],default:'album' },
+  anio: Number,
   portadaUrl: String, fechaLanzamiento: Date, descripcion: String
 }, standard);
 export const Album = model('Album', albumSchema, 'albumes');
@@ -78,6 +84,7 @@ const referenciaMusicalSchema = new Schema({
   nombre: { type:String, required:true, trim:true, maxlength:200 },
   artistaNombre: { type:String, required:true, trim:true, maxlength:150 },
   artistaId: { ...id, ref:'Artista' },
+  albumId: { ...id, ref:'Album' },
   genero: { type:String, default:'Electrónica' },
   subgenero: { type:String, default:'' },
   album: { type:String, default:'' },

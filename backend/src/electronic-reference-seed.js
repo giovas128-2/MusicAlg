@@ -1,6 +1,7 @@
 // Catálogo escolar de metadatos. No copia grabaciones ni portadas comerciales.
 // Esta carga es idempotente: conserva registros existentes y relaciona artistas.
-import {Artista,Genero,ReferenciaMusical} from './models.js';
+import {Artista,Album,Genero,ReferenciaMusical} from './models.js';
+import {electronicReleases,electronicArtistProfiles} from './electronic-release-data.js';
 
 // El "slug" corresponde a una fotografía local opcional del paquete entregado al usuario.
 export const electronicArtists=[
@@ -50,48 +51,80 @@ export const initialElectronicTracks=[
 
 export async function seedElectronicReferences(){
   const genre=await Genero.findOne({nombre:'Electrónica'}).select('_id').lean();
-  const ids=new Map();
-  let artistsCreated=0;
+  const artistIds=new Map(),albumIds=new Map();
+  let artistsCreated=0,albumsCreated=0;
 
   for(const artist of electronicArtists){
-    let entry=await Artista.findOne({nombreArtistico:artist.nombreArtistico}).select('_id slug');
+    const profile=electronicArtistProfiles.find(a=>a.slug===artist.slug);
+    let entry=await Artista.findOne({$or:[{slug:artist.slug},{nombreArtistico:artist.nombreArtistico}]});
     if(!entry){
       entry=await Artista.create({
-        nombreArtistico:artist.nombreArtistico,
-        slug:artist.slug,
-        descripcion:'Perfil informativo del catálogo escolar de electrónica de MusicAlg.',
-        generos:genre?[genre._id]:[],
-        estado:'activo'
+        nombreArtistico:artist.nombreArtistico,slug:artist.slug,
+        descripcion:profile?.descripcion||'Perfil de artista de MusicAlg',
+        pais:profile?.pais,estilos:profile?.estilos||[],
+        generos:genre?[genre._id]:[],estado:'activo'
       });
       artistsCreated++;
-    }else if(!entry.slug){
-      // Los artistas creados antes se conservan: solo se agrega su identificador local.
-      await Artista.updateOne({_id:entry._id,slug:{$exists:false}},{$set:{slug:artist.slug}});
+    }else{
+      // No sobrescribir biografías personalizadas ni fotos propias.
+      const extra={};
+      if(!entry.slug)extra.slug=artist.slug;
+      if(!entry.descripcion||entry.descripcion==='Perfil informativo del catálogo escolar de electrónica de MusicAlg.')
+        extra.descripcion=profile?.descripcion||entry.descripcion;
+      if(!entry.pais&&profile?.pais)extra.pais=profile.pais;
+      if(!entry.estilos?.length&&profile?.estilos?.length)extra.estilos=profile.estilos;
+      if(genre&&!entry.generos?.some(id=>String(id)===String(genre._id)))
+        extra.generos=[...(entry.generos||[]),genre._id];
+      if(Object.keys(extra).length)await Artista.updateOne({_id:entry._id},{$set:extra});
     }
-    ids.set(artist.slug,entry._id);
+    artistIds.set(artist.slug,entry._id);
   }
 
-  const operations=initialElectronicTracks.map(([clave,nombre,artistaNombre,slug],index)=>({
-    updateOne:{
+  for(const release of electronicReleases){
+    let album=await Album.findOne({slug:release.slug}).select('_id');
+    if(!album){
+      album=await Album.create({
+        slug:release.slug,nombre:release.nombre,
+        artistaId:artistIds.get(release.artistaSlug),origen:'referencia',
+        tipo:release.tipo,anio:release.anio,
+        descripcion:'Ficha de lanzamiento musical, sin audio comercial. La imagen es arte conceptual de MusicAlg.'
+      });
+      albumsCreated++;
+    }
+    albumIds.set(release.slug,album._id);
+  }
+
+  const releaseByTrack=new Map(electronicReleases.flatMap(release=>
+    release.tracks.map(key=>[key,release])));
+  const existing=await ReferenciaMusical.find({
+    clave:{$in:initialElectronicTracks.map(([clave])=>clave)}
+  }).select('clave album albumId anio').lean();
+  const existingByKey=new Map(existing.map(entry=>[entry.clave,entry]));
+  const operations=initialElectronicTracks.map(([clave,nombre,artistaNombre,slug],index)=>{
+    const release=releaseByTrack.get(clave),previous=existingByKey.get(clave);
+    if(!release)throw new Error('Falta asignar un álbum o sencillo a '+clave);
+    const set={artistaId:artistIds.get(slug)};
+    if(!previous?.albumId)set.albumId=albumIds.get(release.slug);
+    if(!previous?.album)set.album=release.nombre;
+    if(!previous?.anio)set.anio=release.anio;
+    return {updateOne:{
       filter:{clave},
       update:{
         $setOnInsert:{
-          clave,nombre,artistaNombre,genero:'Electrónica',album:'',subgenero:'',
+          clave,nombre,artistaNombre,genero:'Electrónica',subgenero:'',
           portadaUrl:'',estadoPortada:'pendiente',estadoAudio:'sin_licencia',
           qrCodigo:`MALG-ELEC-${String(index+1).padStart(3,'0')}`
         },
-        // Relaciona las 10 fichas antiguas con los nuevos perfiles; no borra sus datos.
-        $set:{artistaId:ids.get(slug)}
+        $set:set
       },
       upsert:true
-    }
-  }));
+    }};
+  });
   const result=await ReferenciaMusical.bulkWrite(operations,{ordered:false});
   return {
     total:initialElectronicTracks.length,
-    insertadas:result.upsertedCount||0,
-    existentes:result.matchedCount||0,
-    artistas:electronicArtists.length,
-    artistasNuevos:artistsCreated
+    insertadas:result.upsertedCount||0,existentes:result.matchedCount||0,
+    artistas:electronicArtists.length,artistasNuevos:artistsCreated,
+    albumes:electronicReleases.length,albumesNuevos:albumsCreated
   };
 }

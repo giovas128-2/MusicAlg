@@ -5,11 +5,13 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSession} from '../src/session';
 import {isStaffRole} from '../src/access';
 import {request} from '../src/api';
+import {Cover} from '../src/design';
 import {colors as c} from '../src/theme';
 
 const sections=[
   {id:'resumen',label:'Dashboard',icon:'▦',permission:'stats:view'},
   {id:'canciones',label:'Canciones',icon:'♫',permission:'songs:delete'},
+  {id:'albumes',label:'Álbumes',icon:'▣',permission:'stats:view'},
   {id:'generos',label:'Géneros',icon:'◈',permission:'genres:manage'},
   {id:'usuarios',label:'Usuarios',icon:'♙',permission:'users:manage'},
   {id:'empleados',label:'Empleados',icon:'▤',permission:'employees:manage'},
@@ -106,7 +108,7 @@ export default function Admin(){
   },[ready,staffRole,user?.rol,user?.permisos?.join(','),view]);
 
   const routes={
-    resumen:'/admin/stats',canciones:'/admin/catalog',generos:'/admin/genres',
+    resumen:'/admin/stats',canciones:'/admin/catalog',albumes:'/albums',generos:'/admin/genres',
     usuarios:'/admin/users',empleados:'/admin/employees',solicitudes:'/admin/submissions'
   };
   useEffect(()=>{
@@ -141,8 +143,8 @@ export default function Admin(){
     if(user?.rol!=='superadmin')return setError('Esta acción requiere ser superadministrador.');
     await run(
       ()=>request('/admin/references/seed',{token,method:'POST'}),
-      'Catálogo de 25 fichas y 10 artistas actualizado. Las fichas no incluyen audio comercial.',
-      '¿Completar las 25 fichas de electrónica y sus 10 perfiles de artistas? No se cargará ningún archivo de audio ni portada. La acción se puede repetir sin duplicar.'
+      'Catálogo actualizado: 25 canciones informativas, 22 lanzamientos y 10 perfiles de artistas.',
+      '¿Registrar o completar los 22 álbumes, EPs y sencillos, 25 fichas y 10 artistas? No se copiarán audios comerciales ni se duplicarán registros.'
     );
   }
   async function createGenre(){
@@ -258,6 +260,29 @@ export default function Admin(){
         {!data.actividad?.length&&<NoData>No hay acciones registradas.</NoData>}
       </Box>
     </>;
+    if(view==='albumes')return <Box>
+      <Text style={styles.sectionTitle}>Álbumes, EPs y sencillos</Text>
+      <Text style={styles.description}>Los lanzamientos de electrónica se muestran con portadas conceptuales diseñadas para MusicAlg. No son las carátulas oficiales ni contienen archivos de audio comercial.</Text>
+      {user.rol==='superadmin'&&<View style={styles.referenceActions}>
+        <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar 22 lanzamientos y perfiles</Press>
+        <Text style={styles.muted}>La carga completa no duplica los registros de MongoDB y conserva cambios anteriores.</Text>
+      </View>}
+      <View style={styles.albumAdminGrid}>
+        {items.map((album,i)=><TouchableOpacity key={album._id} accessibilityRole="button" activeOpacity={.8}
+           onPress={()=>router.push({pathname:'/album/[id]',params:{id:album._id}})}
+           style={styles.albumAdminCard}>
+          <Cover uri={album.portadaUrl} size={110} index={i}/>
+          <View style={{flex:1,minWidth:0}}>
+            <Text style={styles.itemTitle} numberOfLines={2}>{album.nombre}</Text>
+            <Text style={styles.itemDescription} numberOfLines={2}>{album.artistaId?.nombreArtistico||'Artista'}</Text>
+            <Text style={styles.albumAdminMeta}>{album.tipo==='sencillo'?'Sencillo':album.tipo==='ep'?'EP':'Álbum'} · {album.anio||'Sin fecha'}</Text>
+            <Text style={styles.albumAdminMeta}>Ficha informativa · {album.portadaConceptual?'Arte MusicAlg':'Portada pendiente'}</Text>
+          </View>
+          <Text style={{fontSize:24,color:c.aqua}}>›</Text>
+        </TouchableOpacity>)}
+      </View>
+      {!items.length&&<NoData>Los álbumes y sencillos aparecerán al completar el catálogo desde este botón.</NoData>}
+    </Box>;
     if(view==='canciones'){
       const textFilter=filter.trim().toLocaleLowerCase('es');
       const includesSearch=record=>JSON.stringify(record).toLocaleLowerCase('es').includes(textFilter);
@@ -267,7 +292,7 @@ export default function Admin(){
         <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
         <Text style={styles.description}>Aquí aparece toda la música catalogada, incluida Electrónica. Las fichas informativas no contienen audio ni pueden desactivarse como canciones publicadas.</Text>
         {user.rol==='superadmin'&&<View style={styles.referenceActions}>
-          <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar 25 fichas y 10 artistas</Press>
+          <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar catálogo musical</Press>
           <Text style={styles.muted}>Esta carga no duplica registros y no incorpora audio ni portadas ajenas.</Text>
         </View>}
         <Text style={styles.catalogSubheading}>♫  Grabaciones registradas ({catalogSongs.length})</Text>
@@ -427,7 +452,7 @@ export default function Admin(){
           </View>
           {!!error&&<View style={styles.error}><Text style={styles.errorText}>{error}</Text></View>}
           {!!notice&&<View style={styles.notice}><Text style={styles.noticeText}>{notice}</Text></View>}
-          {['canciones','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
+          {['canciones','albumes','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
             placeholder="Buscar en esta sección…" placeholderTextColor={c.muted}
             accessibilityLabel="Buscar registros" value={filter} onChangeText={setFilter} style={styles.search}/>}
           {content()}
@@ -475,6 +500,9 @@ const styles=StyleSheet.create({
   metricIcon:{color:c.aqua,fontSize:24},
   metricValue:{fontSize:34,color:c.ink,fontWeight:'900',letterSpacing:-1},
   metricLabel:{fontSize:12,color:c.muted,fontWeight:'700'},
+  albumAdminGrid:{flexDirection:'row',flexWrap:'wrap',gap:13,marginTop:10},
+  albumAdminCard:{flexDirection:'row',alignItems:'center',gap:13,borderWidth:1,borderColor:'#234C43',backgroundColor:'#10282B',borderRadius:15,padding:12,flexGrow:1,flexBasis:'46%',minWidth:270},
+  albumAdminMeta:{color:c.aqua,fontSize:11,fontWeight:'800',marginTop:6},
   referenceSummary:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:14,flexWrap:'wrap',marginTop:14},
   referenceText:{flex:1,minWidth:240},
   referencesInfo:{borderRadius:15,backgroundColor:'#12352F',padding:15,flexDirection:'row',alignItems:'center',gap:15,marginBottom:16},

@@ -5,42 +5,100 @@ import {useSession} from '../../src/session';
 import {request} from '../../src/api';
 import {useMusicPlayer} from '../../src/player';
 import {MusicScreen} from '../../src/ui';
-import {Cover,PageTitle,Section,SongLine,EmptyPanel,ErrorText,ink,duration} from '../../src/design';
+import {Cover,Section,SongLine,EmptyPanel,ErrorText,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+
+const typeName={album:'Álbum',ep:'EP',sencillo:'Sencillo'};
 export default function AlbumDetail(){
- const {id}=useLocalSearchParams(),{token,ready}=useSession(),{playSong}=useMusicPlayer();const {width}=useWindowDimensions();
+ const {id}=useLocalSearchParams(),{token,ready}=useSession();
+ const {playSong}=useMusicPlayer(),{width}=useWindowDimensions();
  const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
- useEffect(()=>{if(!token||typeof id!=='string')return;let active=true;
-   request(`/albums/${encodeURIComponent(id)}`,{token}).then(x=>{if(active)setRecord(x)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});
-   return()=>{active=false;};},[id,token]);
+ useEffect(()=>{
+   if(!token||typeof id!=='string')return;
+   let active=true;setLoading(true);setError('');
+   request(`/albums/${encodeURIComponent(id)}`,{token})
+     .then(x=>{if(active)setRecord(x)})
+     .catch(e=>{if(active)setError(e.message)})
+     .finally(()=>{if(active)setLoading(false)});
+   return()=>{active=false;};
+ },[id,token]);
  if(ready&&!token)return <Redirect href="/login"/>;
- const album=record?.album,songs=record?.songs||[];
- async function play(){if(!songs.length)return;try{await playSong(songs[0],songs);router.push('/player')}catch(e){setError(e.message)}}
- return <MusicScreen innerMaxWidth={1060}>
-   <TouchableOpacity onPress={()=>router.back()} style={{marginBottom:18}}><Text style={styles.back}>‹  Volver</Text></TouchableOpacity>
-   {loading&&<ActivityIndicator color={c.aqua} style={{marginTop:30}}/>}<ErrorText message={error}/>
+ const album=record?.album,songs=record?.songs||[],references=record?.references||[];
+ async function play(){
+   if(!songs.length)return;
+   try{await playSong(songs[0],songs);router.push('/player')}
+   catch(e){setError(e.message)}
+ }
+ const wide=width>=750;
+ const releaseType=typeName[album?.tipo]||'Álbum';
+ return <MusicScreen innerMaxWidth={1080}>
+   <TouchableOpacity accessibilityRole="button" onPress={()=>router.back()} style={styles.back}>
+     <Text style={styles.backText}>‹  Volver a descubrir música</Text>
+   </TouchableOpacity>
+   {loading&&<ActivityIndicator color={c.aqua} style={{marginTop:30}}/>}
+   <ErrorText message={error}/>
    {!!album&&<>
-    <View style={[styles.hero,width>=740&&styles.wide]}>
-      <Cover uri={album.portadaUrl} size={width>=740?205:190}/>
-      <View style={{flex:1,minWidth:0,alignItems:width>=740?'flex-start':'center'}}>
-        <Text style={styles.eyebrow}>ÁLBUM · MUSICALG</Text><Text style={styles.title}>{album.nombre}</Text>
-        <TouchableOpacity disabled={!album.artistaId?._id} onPress={()=>album.artistaId?._id&&router.push({pathname:'/artist/[id]',params:{id:album.artistaId._id}})}>
-          <Text style={styles.artist}>{album.artistaId?.nombreArtistico||'Artista'}</Text>
-        </TouchableOpacity>
-        <Text style={styles.meta}>{songs.length} canciones{album.fechaLanzamiento?' · '+new Date(album.fechaLanzamiento).getFullYear():''}</Text>
-        {!!album.descripcion&&<Text style={styles.desc}>{album.descripcion}</Text>}
-        <TouchableOpacity disabled={!songs.length} onPress={play} style={[styles.button,!songs.length&&{opacity:.45}]}><Text style={styles.buttonText}>▶  Reproducir álbum</Text></TouchableOpacity>
-      </View>
-    </View>
-    <Section title="Lista de canciones">{songs.length?songs.map((song,i)=><SongLine song={song} key={song._id} index={i} queue={songs} onError={setError}/>):
-      <EmptyPanel title="Sin canciones publicadas" description="Este álbum todavía no tiene canciones disponibles."/>}</Section>
+     <View style={[styles.hero,wide&&styles.heroWide]}>
+       <Cover uri={album.portadaUrl} size={wide?248:214} style={styles.artwork}/>
+       <View style={styles.heroInfo}>
+         <Text style={styles.kicker}>{releaseType.toUpperCase()} · {album.origen==='referencia'?'CATÁLOGO INFORMATIVO':'MUSICALG'}</Text>
+         <Text style={styles.title}>{album.nombre}</Text>
+         <TouchableOpacity accessibilityRole="button" disabled={!album.artistaId?._id}
+           onPress={()=>album.artistaId?._id&&router.push({pathname:'/artist/[id]',params:{id:album.artistaId._id}})}>
+           <Text style={styles.artist}>{album.artistaId?.nombreArtistico||'Artista'}</Text>
+         </TouchableOpacity>
+         <Text style={styles.meta}>{album.anio||''}{album.anio?' · ':''}{releaseType} · {songs.length+references.length} {songs.length+references.length===1?'canción':'canciones'} del catálogo</Text>
+         {!!album.portadaConceptual&&<Text style={styles.coverNote}>✦ Portada conceptual de MusicAlg · No es la carátula oficial</Text>}
+         {!!album.descripcion&&album.origen!=='referencia'&&<Text style={styles.description}>{album.descripcion}</Text>}
+         {!!songs.length&&<TouchableOpacity accessibilityRole="button" onPress={play} style={styles.play}>
+           <Text style={styles.playLabel}>▶  Reproducir {releaseType.toLowerCase()}</Text>
+         </TouchableOpacity>}
+         {!songs.length&&<View style={styles.noAudio}><Text style={styles.noAudioText}>♫  Ficha musical sin audio disponible</Text></View>}
+       </View>
+     </View>
+     {!!references.length&&<Section title="Canciones de este lanzamiento"
+       subtitle="Estas grabaciones se presentan como información. Todavía no se pueden reproducir.">
+       {references.map((item,i)=><TouchableOpacity key={item.clave} accessibilityRole="button"
+          accessibilityLabel={`Abrir información sobre ${item.nombre}`}
+          onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
+          style={styles.referenceRow}>
+          <Text style={styles.rowIndex}>{String(i+1).padStart(2,'0')}</Text>
+          <Cover uri={album.portadaUrl} size={56} index={i}/>
+          <View style={{flex:1,minWidth:0}}>
+            <Text style={styles.trackTitle} numberOfLines={1}>{item.nombre}</Text>
+            <Text style={styles.trackArtist} numberOfLines={1}>{item.artistaNombre}</Text>
+            <Text style={styles.noAudioLabel}>Ficha informativa · Sin audio</Text>
+          </View>
+          <Text style={styles.arrow}>›</Text>
+       </TouchableOpacity>)}
+     </Section>}
+     {!!songs.length&&<Section title="Canciones disponibles para escuchar">
+       {songs.map((song,i)=><SongLine key={song._id} song={song} queue={songs} index={i} onError={setError}/>)}
+     </Section>}
+     {!references.length&&!songs.length&&<EmptyPanel title="Este lanzamiento aún no tiene canciones"
+       description="Cuando se agreguen canciones a este álbum, aparecerán aquí."/>}
    </>}
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{color:c.aqua,fontWeight:'800',fontSize:13},hero:{backgroundColor:'#0E2728',borderWidth:1,borderColor:ink.border,padding:23,borderRadius:21,marginBottom:28,alignItems:'center',gap:24},
- wide:{flexDirection:'row',alignItems:'center'},eyebrow:{fontSize:10,letterSpacing:1.8,fontWeight:'900',color:c.aqua},
- title:{fontWeight:'900',fontSize:29,color:c.ink,marginTop:9,textAlign:'left'},artist:{color:c.aqua,fontSize:15,fontWeight:'850',marginTop:10},
- meta:{color:ink.muted,fontSize:12,marginTop:7},desc:{color:ink.muted,lineHeight:20,fontSize:12,marginTop:12},
- button:{paddingHorizontal:19,paddingVertical:14,backgroundColor:c.aqua,borderRadius:13,marginTop:21},buttonText:{color:'#002C27',fontWeight:'900'}
+ back:{alignSelf:'flex-start',paddingVertical:11,marginBottom:15},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
+ hero:{backgroundColor:'#102528',borderWidth:1,borderColor:'#2B6059',padding:25,borderRadius:24,marginBottom:30,gap:23,alignItems:'center'},
+ heroWide:{flexDirection:'row',alignItems:'center',gap:28},
+ artwork:{borderRadius:19},
+ heroInfo:{flex:1,minWidth:0,justifyContent:'center',alignItems:'flex-start'},
+ kicker:{fontSize:11,letterSpacing:1.6,fontWeight:'900',color:c.aqua},
+ title:{fontSize:30,fontWeight:'900',color:c.ink,letterSpacing:-.5,marginTop:10},
+ artist:{color:c.aqua,fontWeight:'850',fontSize:17,marginTop:10},
+ meta:{color:ink.muted,fontSize:12,marginTop:12},
+ coverNote:{fontSize:11,color:'#A6D9CD',marginTop:11,lineHeight:17},
+ description:{color:ink.muted,lineHeight:21,fontSize:12,marginTop:12},
+ play:{backgroundColor:c.aqua,paddingVertical:13,paddingHorizontal:19,borderRadius:13,marginTop:19},
+ playLabel:{color:'#002D26',fontWeight:'900',fontSize:13},
+ noAudio:{borderRadius:12,borderWidth:1,borderColor:'#557251',backgroundColor:'#1C362F',padding:12,marginTop:18},
+ noAudioText:{color:'#A5E3C4',fontWeight:'800',fontSize:12},
+ referenceRow:{borderBottomWidth:1,borderBottomColor:ink.border,flexDirection:'row',alignItems:'center',gap:13,paddingVertical:11},
+ rowIndex:{width:23,fontSize:12,color:ink.muted,textAlign:'center',fontWeight:'800'},
+ trackTitle:{color:c.ink,fontSize:14,fontWeight:'900'},trackArtist:{color:ink.muted,fontSize:12,marginTop:4},
+ noAudioLabel:{color:'#A6EAD7',fontSize:10,fontWeight:'800',marginTop:7},
+ arrow:{color:c.aqua,fontSize:25}
 });

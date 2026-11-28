@@ -17,8 +17,8 @@ export default function ReferenceDetail(){
      .finally(()=>{if(active)setLoading(false)});
    return()=>{active=false;};
  },[clave]);
- const item=data?.referencia,hasAudio=item?.estadoAudio==='autorizado';
- const cover=item?.estadoPortada==='autorizada'?item.portadaUrl:null;
+ const item=data?.referencia;
+ const cover=item?.estadoPortada==='autorizada'&&item.portadaUrl?item.portadaUrl:(item?.albumId?.portadaUrl||null);
  const qrUrl=item?`${API_URL}/referencias/electronica/${encodeURIComponent(item.clave)}/qr.png`:null;
  return <MusicScreen innerMaxWidth={870}>
    <TouchableOpacity accessibilityRole="button" onPress={()=>router.back()} style={styles.back}>
@@ -34,7 +34,8 @@ export default function ReferenceDetail(){
          <Text style={styles.kicker}>ELECTRÓNICA</Text>
          <Text style={styles.title}>{item.nombre}</Text>
          <Text style={styles.artist}>{item.artistaNombre}</Text>
-         {!!item.album&&<Text style={styles.metadata}>Álbum: {item.album}</Text>}
+         {!!item.album&&<Text style={styles.metadata}>Lanzamiento: {item.album}{item.anio?' · '+item.anio:''}</Text>}
+         {!!item.albumId?.portadaConceptual&&<Text style={styles.coverNote}>Portada conceptual de MusicAlg · No oficial</Text>}
          <View style={styles.status}><Text style={styles.statusText}>Solo información · Audio no disponible</Text></View>
        </View>
      </View>
@@ -49,10 +50,22 @@ export default function ReferenceDetail(){
        </View>
        <Text style={styles.artistCardArrow}>›</Text>
      </TouchableOpacity>}
+     {!!item.albumId?._id&&<TouchableOpacity accessibilityRole="button"
+       accessibilityLabel={`Ver el lanzamiento ${item.albumId.nombre}`}
+       onPress={()=>router.push({pathname:'/album/[id]',params:{id:item.albumId._id}})}
+       style={styles.albumCard}>
+       <Cover uri={item.albumId.portadaUrl} size={76}/>
+       <View style={{flex:1,minWidth:0}}>
+         <Text style={styles.artistCardKicker}>ÁLBUM / LANZAMIENTO</Text>
+         <Text style={styles.artistCardName}>{item.albumId.nombre}</Text>
+         <Text style={styles.albumYear}>{item.albumId.anio||''} · Ver otras canciones</Text>
+       </View>
+       <Text style={styles.artistCardArrow}>›</Text>
+     </TouchableOpacity>}
      <View style={styles.panel}>
        <Text style={styles.heading}>Licencias y contenido</Text>
        <Text style={styles.description}>MusicAlg todavía no tiene un archivo de audio autorizado para reproducir esta grabación.
-         {item.estadoPortada!=='autorizada'?' La portada original tampoco está incorporada: se muestra una ilustración genérica.':''}
+         {item.estadoPortada!=='autorizada'?' La imagen que ves es una ilustración de MusicAlg, no la carátula comercial oficial.':''}
        </Text>
        <Text style={styles.description}>Este registro nos ayuda a organizar el catálogo sin distribuir archivos protegidos ni asumir permisos que aún no tenemos.</Text>
      </View>
@@ -74,12 +87,15 @@ const styles=StyleSheet.create({
  heroWide:{flexDirection:'row',alignItems:'center'},heroInfo:{flex:1,minWidth:0},kicker:{fontSize:10,color:c.aqua,letterSpacing:2,fontWeight:'900'},
  title:{fontWeight:'900',fontSize:31,color:c.ink,marginTop:10},artist:{fontSize:18,color:ink.muted,marginTop:11,fontWeight:'750'},
  metadata:{color:ink.muted,marginTop:12,fontSize:12},
+ coverNote:{color:'#9DF2DA',fontSize:11,marginTop:10,lineHeight:18},
  status:{backgroundColor:'#423326',padding:11,borderRadius:10,alignSelf:'flex-start',marginTop:18},
  statusText:{fontSize:12,color:'#FFD7A7',fontWeight:'850'},
  artistCard:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#11322E',borderColor:'#2A7969',borderWidth:1,padding:15,borderRadius:17,marginBottom:18},
  artistCardKicker:{color:c.aqua,fontWeight:'900',fontSize:10,letterSpacing:1.1},
  artistCardName:{color:c.ink,fontWeight:'900',fontSize:16,marginTop:5},
  artistCardArrow:{color:c.aqua,fontSize:29},
+ albumCard:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#142B32',borderColor:ink.border,borderWidth:1,padding:14,borderRadius:17,marginBottom:18},
+ albumYear:{fontSize:11,color:ink.muted,marginTop:6},
  panel:{backgroundColor:ink.panel,borderRadius:18,borderWidth:1,borderColor:ink.border,padding:21,marginBottom:17},
  heading:{color:c.ink,fontSize:18,fontWeight:'900',marginBottom:11},
  description:{color:ink.muted,fontSize:13,lineHeight:21,marginBottom:10},
