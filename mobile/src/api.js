@@ -6,7 +6,12 @@ export const API_URL=process.env.EXPO_PUBLIC_API_URL || fallback;
 export async function request(path,{token,method='GET',body}={}){
   const headers={'Content-Type':'application/json'};
   if(token)headers.Authorization=`Bearer ${token}`;
-  const response=await fetch(`${API_URL}${path}`,{method,headers,body:body?JSON.stringify(body):undefined});
+  let response;
+  try{
+    response=await fetch(`${API_URL}${path}`,{method,headers,body:body?JSON.stringify(body):undefined});
+  }catch(e){
+    throw new Error(`No fue posible conectar con MusicAlg (${API_URL}). Comprueba que el backend esté activo y que CORS permita el puerto de esta página.`);
+  }
   const result=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(result.error||`Error HTTP ${response.status}`);
   return result;
