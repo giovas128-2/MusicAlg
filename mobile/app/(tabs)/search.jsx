@@ -59,8 +59,14 @@ export default function Search(){
   const visibleReferences=showElectronicReferences?references.filter(ref=>
     !term||[ref.nombre,ref.artistaNombre,ref.album].some(value=>normalize(value).includes(normalize(term)))
   ):[];
-  const foundArtists=useMemo(()=>artists.filter(a=>!term||a.nombreArtistico?.toLocaleLowerCase('es').includes(term)),[artists,term]);
-  const foundAlbums=useMemo(()=>albums.filter(a=>!term||[a.nombre,a.artistaId?.nombreArtistico].some(v=>String(v||'').toLocaleLowerCase('es').includes(term))),[albums,term]);
+  const foundArtists=useMemo(()=>artists.filter(a=>
+    (!selected||a.generos?.some(g=>String(g)===String(selected))) &&
+    (!term||normalize(a.nombreArtistico).includes(normalize(term)))
+  ),[artists,term,selected]);
+  const foundAlbums=useMemo(()=>albums.filter(a=>
+    (!selected||showElectronicReferences&&a.origen==='referencia') &&
+    (!term||[a.nombre,a.artistaId?.nombreArtistico].some(v=>normalize(v).includes(normalize(term))))
+  ),[albums,term,selected,showElectronicReferences]);
   const showSongs=tab==='Todo'||tab==='Canciones',showArtists=tab==='Todo'||tab==='Artistas',showAlbums=tab==='Todo'||tab==='Álbumes';
   return <MusicScreen innerMaxWidth={1180}>
     <PageTitle eyebrow="ENCUENTRA TU SONIDO" title="Explorar música" subtitle="Busca canciones, artistas, álbumes y géneros de MusicAlg."/>
@@ -98,10 +104,10 @@ export default function Search(){
           accessibilityLabel={`Ver ficha de ${item.nombre}, sin audio`}
           onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
           style={styles.referenceRow}>
-          <Cover size={55} index={i} uri={item.artistaId?.fotoUrl}/>
+          <Cover size={55} index={i} uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl}/>
           <View style={styles.referenceBody}>
             <Text style={styles.referenceTitle} numberOfLines={1}>{item.nombre}</Text>
-            <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · Electrónica</Text>
+            <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · {item.albumId?.nombre||'Electrónica'}</Text>
             <Text style={styles.referenceBadge}>Ficha informativa · Sin audio</Text>
           </View>
           <Text style={styles.referenceArrow}>›</Text>
@@ -110,7 +116,7 @@ export default function Search(){
       {!loading&&!songs.length&&!visibleReferences.length&&<EmptyPanel icon="⌕"
         title="No encontramos canciones" description="Prueba otro nombre o género. Las fichas sin audio aparecerán dentro de Electrónica."/>}
     </Section>}
-    {showArtists&&!selected&&<Section title={term?'Artistas encontrados':'Artistas de MusicAlg'}>
+    {showArtists&&(!selected||showElectronicReferences)&&<Section title={term?'Artistas encontrados':'Artistas de MusicAlg'}>
       {foundArtists.length?<View style={styles.artistGrid}>{foundArtists.map((a,i)=><TouchableOpacity key={a._id}
         style={styles.artist} accessibilityRole="button" activeOpacity={.8}
         onPress={()=>router.push({pathname:'/artist/[id]',params:{id:a._id}})}>
@@ -119,7 +125,7 @@ export default function Search(){
         <Text style={styles.artistLabel}>Artista</Text>
       </TouchableOpacity>)}</View>:<EmptyPanel icon="♙" title="Aún no hay perfiles de artistas" description="Cuando se publiquen perfiles, podrás descubrir aquí sus canciones y álbumes."/>}
     </Section>}
-    {showAlbums&&!selected&&<Section title={term?'Álbumes encontrados':'Explorar álbumes'}>
+    {showAlbums&&(!selected||showElectronicReferences)&&<Section title={term?'Álbumes encontrados':'Explorar álbumes y sencillos'}>
       {foundAlbums.length?<Grid>{foundAlbums.map((album,i)=><AlbumTile key={album._id} album={album} index={i}
         onPress={()=>router.push({pathname:'/album/[id]',params:{id:album._id}})}/>)}</Grid>:
         <EmptyPanel icon="▣" title="Todavía no hay álbumes" description="Los álbumes que se publiquen en MusicAlg aparecerán aquí."/>}
