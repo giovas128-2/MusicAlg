@@ -4,6 +4,7 @@ import {View,Text,TouchableOpacity,StyleSheet,Platform,useWindowDimensions} from
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useMusicPlayer} from '../../src/player';
 import {useSession} from '../../src/session';
+import {isStaffRole} from '../../src/access';
 import {colors as c} from '../../src/theme';
 
 const nav=[
@@ -64,7 +65,8 @@ export default function TabLayout(){
   const tabHeight=62+insets.bottom;
   if(!ready)return <View style={[styles.root,{justifyContent:'center',alignItems:'center'}]}><Text style={{color:c.muted}}>Cargando sesión…</Text></View>;
   if(!token||!user)return <Redirect href="/login"/>;
-  if(user.rol!=='usuario')return <Redirect href="/admin"/>;
+  if(isStaffRole(user.rol))return <Redirect href="/admin"/>;
+  if(user.rol!=='usuario')return <Redirect href="/login"/>;
   return <View style={[styles.root,desktop&&styles.desktopRoot]}>
     {desktop&&<DesktopSidebar/>}
     <Tabs screenOptions={{
