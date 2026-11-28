@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {View,Text,TextInput,TouchableOpacity,ScrollView,ActivityIndicator,StyleSheet,Platform,useWindowDimensions,Alert} from 'react-native';
 import {Redirect,router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -398,7 +398,7 @@ const styles=StyleSheet.create({
   sidebar:{width:245,backgroundColor:'#071414',borderRightColor:'#214943',borderRightWidth:1,paddingTop:35,paddingHorizontal:17,paddingBottom:23},
   brand:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:36},
   brandIcon:{color:c.aqua,fontSize:34},brandText:{fontSize:25,fontWeight:'900',color:c.ink},
-  highlight:{color:c.aqua},sideCaption:{fontSize:11,color:c.muted,fontWeight:'800',letterSpacing:1.7,marginBottom:14,paddingLeft:10},
+  sideCaption:{fontSize:11,color:c.muted,fontWeight:'800',letterSpacing:1.7,marginBottom:14,paddingLeft:10},
   sideLink:{paddingVertical:13,paddingHorizontal:14,borderRadius:13,flexDirection:'row',alignItems:'center',gap:14,marginBottom:7},
   sideLinkActive:{backgroundColor:'#123C36',borderWidth:1,borderColor:'#246F62'},
   sideIcon:{fontSize:20,color:c.aqua,width:26},sideText:{color:c.muted,fontWeight:'800',fontSize:14},
