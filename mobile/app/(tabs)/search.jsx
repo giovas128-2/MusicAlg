@@ -6,11 +6,15 @@ import {request} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
 import {PageTitle,Section,SongLine,GenreTile,AlbumTile,Cover,EmptyPanel,ErrorText,Grid,Pill,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import {useLocalAudio} from '../../src/local-audio';
+import LocalAudioSetup from '../../src/local-audio-setup';
+import ReferencePlay from '../../src/reference-play';
 
 const tabs=['Todo','Canciones','Artistas','Álbumes'];
 export default function Search(){
   const {genre}=useLocalSearchParams();
   const {token}=useSession();
+  const localAudio=useLocalAudio();
   const {width}=useWindowDimensions();
   const wide=width>=900;
   const [query,setQuery]=useState('');
@@ -76,15 +80,7 @@ export default function Search(){
         placeholderTextColor={c.muted} style={styles.searchInput}/>
       {!!query&&<TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={()=>setQuery('')} style={styles.clear}><Text style={{color:c.ink,fontSize:20}}>×</Text></TouchableOpacity>}
     </View>
-    {Platform.OS==='web'&&<TouchableOpacity accessibilityRole="button"
-      onPress={()=>router.push('/demo-local')} style={styles.localDemoLink}>
-      <View style={styles.localDemoIcon}><Text style={{color:c.aqua,fontSize:27}}>♫</Text></View>
-      <View style={{flex:1,minWidth:0}}>
-        <Text style={styles.localDemoTitle}>Probar mis MP3 locales en esta laptop</Text>
-        <Text style={styles.localDemoSub}>Selecciona los 25 archivos para escucharlos aquí. No se suben ni se publican.</Text>
-      </View>
-      <Text style={{fontSize:25,color:c.aqua}}>›</Text>
-    </TouchableOpacity>}
+    {Platform.OS==='web'&&<LocalAudioSetup compact/>}
     <View style={styles.filters}>{tabs.map(t=><Pill key={t} label={t} active={tab===t} onPress={()=>setTab(t)}/>)}</View>
     <ErrorText message={error}/>
     {!term&&<Section title="Explorar por género" subtitle="Filtra el catálogo por el estilo que más te gusta.">
@@ -96,7 +92,7 @@ export default function Search(){
     </TouchableOpacity>}
     {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
     {showSongs&&<Section title={term||selected?'Resultados en canciones':'Canciones disponibles'}
-      subtitle={!loading?`${songs.length} con audio · ${visibleReferences.length} fichas informativas sin audio`:undefined}>
+      subtitle={!loading?`${songs.length} con audio publicado · ${visibleReferences.length} fichas · ${localAudio.count} MP3 locales conectados`:undefined}>
       {!!songs.length&&<View style={{marginBottom:15}}>
         <Text style={styles.catalogHeading}>Canciones para escuchar</Text>
         <View style={wide?styles.columns:undefined}>
@@ -108,7 +104,7 @@ export default function Search(){
       </View>}
       {!!visibleReferences.length&&<View style={styles.references}>
         <Text style={styles.catalogHeading}>Electrónica · fichas de canciones famosas</Text>
-        <Text style={styles.referencesInfo}>Son fichas informativas. Todavía no contamos con autorización para reproducir sus grabaciones.</Text>
+        <Text style={styles.referencesInfo}>Puedes escuchar estas canciones con los MP3 de tu laptop. Las grabaciones no se publican ni se envían al servidor.</Text>
         {visibleReferences.map((item,i)=><TouchableOpacity key={item.clave} accessibilityRole="button"
           accessibilityLabel={`Ver ficha de ${item.nombre}, sin audio`}
           onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
@@ -117,10 +113,11 @@ export default function Search(){
           <View style={styles.referenceBody}>
             <Text style={styles.referenceTitle} numberOfLines={1}>{item.nombre}</Text>
             <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · {item.albumId?.nombre||'Electrónica'}</Text>
-            <Text style={styles.referenceBadge}>Ficha informativa · Sin audio</Text>
+            <Text style={styles.referenceBadge}>{localAudio.hasFile(item.clave)?'♫  Audio local listo':'Ficha informativa · Conecta tu carpeta'}</Text>
           </View>
           <Text style={styles.referenceArrow}>›</Text>
-        </TouchableOpacity>)}
+        </TouchableOpacity>
+        <ReferencePlay key={'play-'+item.clave} track={item} queue={visibleReferences} compact/>)}
       </View>}
       {!loading&&!songs.length&&!visibleReferences.length&&<EmptyPanel icon="⌕"
         title="No encontramos canciones" description="Prueba otro nombre o género. Las fichas sin audio aparecerán dentro de Electrónica."/>}
