@@ -1,0 +1,318 @@
+import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
+import express from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import multer from 'multer';
+import { z } from 'zod';
+import { Usuario, Empleado, Genero, Cancion, Playlist, Favorito, Historial, Solicitud, Bitacora, QRCancion } from './models.js';
+import { subirAudio, crearEnlaceTemporal } from './storage.js';
+
+for (const k of ['MONGODB_URI','JWT_SECRET']) {
+  if (!process.env[k] || process.env[k].startsWith('REEMPLAZAR')) throw new Error(`Configura ${k} en backend/.env`);
+}
+if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET debe tener al menos 32 caracteres.');
+
+const app = express();
+app.disable('x-powered-by');
+app.use(helmet());
+const origins = (process.env.CORS_ORIGINS || '').split(',').map(x=>x.trim()).filter(Boolean);
+app.use(cors({ origin(origin,cb){ if(!origin || origins.includes(origin)) return cb(null,true); return cb(new Error('Origen CORS no permitido')); } }));
+app.use(express.json({ limit:'100kb' }));
+app.use('/api/auth', rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false}));
+const asyncRoute = f => (req,res,next) => Promise.resolve(f(req,res,next)).catch(next);
+const fail = (message,status=400) => { const err=new Error(message);err.status=status;throw err; };
+const upload = multer({ storage:multer.memoryStorage(), limits:{fileSize:25*1024*1024,files:1}, fileFilter(_req,f,cb){
+  if (!['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/ogg'].includes(f.mimetype)) return cb(new Error('Solo audio MP3, WAV, M4A u OGG.'));
+  cb(null,true);
+}});
+function asId(value){if(!mongoose.isValidObjectId(value)) fail('ID inválido');return value;}
+function schemaCheck(schema,data){const result=schema.safeParse(data);if(!result.success)fail(result.error.issues.map(x=>x.message).join('; '));return result.data;}
+const registerSchema = z.object({nombre:z.string().trim().min(2).max(100),correo:z.email().transform(x=>x.trim().toLowerCase()),password:z.string().min(10).max(128)});
+const loginSchema = z.object({correo:z.email().transform(x=>x.trim().toLowerCase()),password:z.string().min(1)});
+const songSchema = z.object({nombre:z.string().trim().min(1).max(200),artistaNombre:z.string().trim().min(1).max(100),generoId:z.string().min(1),duracion:z.coerce.number().int().min(1).max(86400),tipo:z.enum(['cancion','instrumental','remix','en_vivo']).default('cancion'),clasificacion:z.enum(['todo_publico','explicita']).default('todo_publico'),licencia:z.string().trim().min(3),derechosConfirmados:z.union([z.literal('true'),z.literal(true)])});
+const permissions = new Set(['songs:delete','songs:review','genres:manage','employees:manage','users:manage','stats:view']);
+function token(user){return jwt.sign({ sub:String(user._id) },process.env.JWT_SECRET,{expiresIn:'12h'});}
+async function auth(req,res,next){
+  try {
+    const bearer=req.headers.authorization || '';
+    if(!bearer.startsWith('Bearer ')) return res.status(401).json({error:'Inicia sesión.'});
+    const payload=jwt.verify(bearer.slice(7),process.env.JWT_SECRET);
+    const user=await Usuario.findById(payload.sub);
+    if(!user || user.estado!=='activo')return res.status(401).json({error:'Sesión no válida.'});
+    req.user=user; next();
+  } catch {res.status(401).json({error:'Sesión vencida o no válida.'});}
+}
+function can(code){return asyncRoute(async(req,res,next)=>{
+  if(req.user.rol==='superadmin')return next();
+  if(!['administrador','empleado'].includes(req.user.rol))return res.status(403).json({error:'Sin permisos.'});
+  const staff=await Empleado.findOne({usuarioId:req.user._id,estado:'activo'});
+  if(!staff?.permisos.includes(code))return res.status(403).json({error:`Se requiere el permiso ${code}.`});
+  next();
+});}
+function onlyListener(req,res,next){if(req.user.rol!=='usuario') return res.status(403).json({error:'Solo usuarios musicales pueden crear o editar canciones.'}); next();}
+function publicUser(u){return {id:u._id,nombre:u.nombre,correo:u.correo,rol:u.rol};}
+function presentSong(song){
+  const s=song.toObject ? song.toObject() : {...song};
+  delete s.audioKey; delete s.derechosConfirmados;
+  return s;
+}
+async function audit(user,accion,modulo,registroId){await Bitacora.create({usuarioId:user._id,accion,modulo,registroId});}
+
+app.get('/api/health',(_req,res)=>res.json({ok:true,proyecto:'MusicAlg',version:'0.4.0'}));
+app.post('/api/auth/register',asyncRoute(async(req,res)=>{
+  const {nombre,correo,password}=schemaCheck(registerSchema,req.body);
+  if(await Usuario.exists({correo}))fail('Ese correo ya está registrado.',409);
+  const user=await Usuario.create({nombre,correo,passwordHash:await bcrypt.hash(password,12),rol:'usuario'});
+  res.status(201).json({token:token(user),user:publicUser(user)});
+}));
+app.post('/api/auth/login',asyncRoute(async(req,res)=>{
+  const {correo,password}=schemaCheck(loginSchema,req.body);
+  const user=await Usuario.findOne({correo}).select('+passwordHash');
+  if(!user || !(await bcrypt.compare(password,user.passwordHash)) || user.estado!=='activo')fail('Credenciales inválidas.',401);
+  user.ultimoAcceso=new Date(); await user.save();
+  res.json({token:token(user),user:publicUser(user)});
+}));
+app.get('/api/auth/me',auth,(req,res)=>res.json({user:publicUser(req.user)}));
+app.get('/api/genres',asyncRoute(async(_req,res)=>res.json(await Genero.find({activo:true}).sort({nombre:1}).lean())));
+app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
+  const page=Math.max(1,Math.min(1000,Number(req.query.page)||1));
+  const limit=Math.max(1,Math.min(50,Number(req.query.limit)||20));
+  const where={estado:'publicada'};
+  if(req.query.generoId)where.generoId=asId(req.query.generoId);
+  if(req.query.q){
+    const escaped=String(req.query.q).slice(0,80).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    where.$or=[{nombre:new RegExp(escaped,'i')},{artistaNombre:new RegExp(escaped,'i')}];
+  }
+  const [songs,total]=await Promise.all([
+    Cancion.find(where).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).skip((page-1)*limit).limit(limit).lean(),
+    Cancion.countDocuments(where)
+  ]);
+  res.json({songs,total,page,pages:Math.ceil(total/limit)});
+}));
+app.get('/api/songs/:id',auth,asyncRoute(async(req,res)=>{
+  const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('-audioKey').populate('generoId','nombre');
+  if(!song)fail('Canción no disponible.',404);
+  res.json({song});
+}));
+app.get('/api/songs/:id/playback',auth,asyncRoute(async(req,res)=>{
+  const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('+audioKey');
+  if(!song)fail('Canción no disponible.',404);
+  const url=await crearEnlaceTemporal(song.audioKey);
+  res.set('Cache-Control','no-store').json({url,expiresIn:300});
+}));
+app.post('/api/songs/:id/played',auth,asyncRoute(async(req,res)=>{
+  const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'});
+  if(!song)fail('Canción no disponible.',404);
+  await Promise.all([Historial.create({usuarioId:req.user._id,cancionId:song._id}), Cancion.updateOne({_id:song._id},{$inc:{reproducciones:1}})]);
+  res.status(201).json({ok:true});
+}));
+app.get('/api/me/favorites',auth,asyncRoute(async(req,res)=>{
+  const favs=await Favorito.find({usuarioId:req.user._id}).sort({createdAt:-1}).populate({path:'cancionId',match:{estado:'publicada'},select:'-audioKey'});
+  res.json(favs.map(x=>x.cancionId).filter(Boolean));
+}));
+app.put('/api/me/favorites/:id',auth,asyncRoute(async(req,res)=>{
+  const song=await Cancion.exists({_id:asId(req.params.id),estado:'publicada'});if(!song)fail('Canción no disponible.',404);
+  await Favorito.updateOne({usuarioId:req.user._id,cancionId:req.params.id},{$setOnInsert:{usuarioId:req.user._id,cancionId:req.params.id}},{upsert:true});
+  res.json({ok:true});
+}));
+app.delete('/api/me/favorites/:id',auth,asyncRoute(async(req,res)=>{
+  await Favorito.deleteOne({usuarioId:req.user._id,cancionId:asId(req.params.id)});res.json({ok:true});
+}));
+app.get('/api/me/playlists',auth,asyncRoute(async(req,res)=>res.json(await Playlist.find({usuarioId:req.user._id}).lean())));
+app.post('/api/me/playlists',auth,asyncRoute(async(req,res)=>{
+  const data=schemaCheck(z.object({nombre:z.string().trim().min(1).max(100),descripcion:z.string().max(500).optional()}),req.body);
+  res.status(201).json(await Playlist.create({...data,usuarioId:req.user._id}));
+}));
+app.post('/api/me/playlists/:id/songs/:songId',auth,asyncRoute(async(req,res)=>{
+  const pl=await Playlist.findOne({_id:asId(req.params.id),usuarioId:req.user._id});if(!pl)fail('Playlist no encontrada.',404);
+  const song=await Cancion.exists({_id:asId(req.params.songId),estado:'publicada'});if(!song)fail('Canción no disponible.',404);
+  if(!pl.canciones.some(x=>String(x)===req.params.songId))pl.canciones.push(req.params.songId);
+  await pl.save();res.json(pl);
+}));
+// Métricas calculadas exclusivamente con registros reales de MongoDB.
+// Los agregados agrupan por mes UTC para que cada intervalo tenga un identificador estable.
+app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
+  const firstMonth = new Date();
+  firstMonth.setUTCHours(0,0,0,0);
+  firstMonth.setUTCDate(1);
+  firstMonth.setUTCMonth(firstMonth.getUTCMonth() - 11);
+  const monthKey = date => date.toISOString().slice(0,7);
+  const timeline = Array.from({length:12},(_,i)=>{
+    const d=new Date(firstMonth);
+    d.setUTCMonth(d.getUTCMonth()+i);
+    return {mes:monthKey(d), reproducciones:0, registradas:0};
+  });
+  const groupMonths = [{$match:{createdAt:{$gte:firstMonth}}},{$group:{_id:{$dateToString:{format:'%Y-%m',date:'$createdAt',timezone:'UTC'}},total:{$sum:1}}}];
+  const [usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,
+    reproduccionesPorMes,cancionesPorMes,publicadasPorGenero,listaGeneros,recientes,actividad] = await Promise.all([
+    Usuario.countDocuments({rol:'usuario'}),
+    Cancion.countDocuments({estado:'publicada'}),
+    Cancion.countDocuments({estado:'pendiente'}),
+    Genero.countDocuments({activo:true}),
+    Usuario.countDocuments({rol:'usuario',estado:'suspendido'}),
+    Empleado.countDocuments({estado:'activo'}),
+    Historial.countDocuments(),Playlist.countDocuments(),Favorito.countDocuments(),
+    Historial.aggregate(groupMonths),Cancion.aggregate(groupMonths),
+    Cancion.aggregate([{$match:{estado:'publicada'}},{$group:{_id:'$generoId',total:{$sum:1}}}]),
+    Genero.find({activo:true}).select('_id nombre').sort({nombre:1}).lean(),
+    Cancion.find().select('nombre artistaNombre generoId estado createdAt').populate('generoId','nombre').sort({createdAt:-1}).limit(6).lean(),
+    Bitacora.find().select('accion modulo createdAt usuarioId').populate('usuarioId','nombre').sort({createdAt:-1}).limit(5).lean()
+  ]);
+  const byMonth=new Map(timeline.map((item,i)=>[item.mes,i]));
+  for(const row of reproduccionesPorMes){const i=byMonth.get(row._id);if(i!==undefined)timeline[i].reproducciones=row.total;}
+  for(const row of cancionesPorMes){const i=byMonth.get(row._id);if(i!==undefined)timeline[i].registradas=row.total;}
+  const genreCounts=new Map(publicadasPorGenero.map(x=>[String(x._id),x.total]));
+  const porGenero=listaGeneros.map(g=>({id:String(g._id),nombre:g.nombre,canciones:genreCounts.get(String(g._id))||0})).sort((a,b)=>b.canciones-a.canciones||a.nombre.localeCompare(b.nombre,'es'));
+  res.set('Cache-Control','no-store').json({
+    usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,
+    timeline,porGenero,
+    recientes:recientes.map(s=>({id:String(s._id),nombre:s.nombre,artista:s.artistaNombre,genero:s.generoId?.nombre||'Sin género',estado:s.estado,fecha:s.createdAt})),
+    actividad:actividad.map(a=>({id:String(a._id),accion:a.accion,modulo:a.modulo,usuario:a.usuarioId?.nombre||'Sistema',fecha:a.createdAt}))
+  });
+}));
+app.get('/api/admin/songs',auth,can('songs:delete'),asyncRoute(async(req,res)=>{
+  const status=String(req.query.estado||'');const where=status?{estado:status}:{};
+  const songs=await Cancion.find(where).select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre');
+  res.json(songs.map(presentSong));
+}));
+app.post('/api/admin/genres',auth,can('genres:manage'),asyncRoute(async(req,res)=>{
+  const {nombre}=schemaCheck(z.object({nombre:z.string().trim().min(2).max(80)}),req.body);
+  const genero=await Genero.create({nombre});await audit(req.user,'crear','generos',genero._id);res.status(201).json(genero);
+}));
+async function createSong(req,res){
+  const fields=schemaCheck(songSchema,req.body);
+  const genero=await Genero.exists({_id:asId(fields.generoId),activo:true});if(!genero)fail('El género no existe.',400);
+  if(!req.file)fail('Adjunta un archivo de audio.');
+  const {key,mime}=await subirAudio(req.file,req.user._id);
+  const song=await Cancion.create({
+    ...fields, derechosConfirmados:true, audioKey:key, audioMime:mime,
+    origen:'propio',creadoPor:req.user._id,estado:'pendiente',
+    qrCodigo:randomBytes(7).toString('hex')
+  });
+  if(process.env.PUBLIC_APP_URL){
+    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${process.env.PUBLIC_APP_URL.replace(/\/$/,'')}/s/${song.qrCodigo}`});
+  }
+  await Solicitud.create({usuarioId:req.user._id,cancionId:song._id});
+  await audit(req.user,'solicitar','canciones',song._id);
+  res.status(201).json({song:presentSong(song)});
+}
+// Solo las cuentas de usuario crean canciones; el administrador no tiene una ruta de carga.
+app.post('/api/me/submissions',auth,onlyListener,upload.single('audio'),asyncRoute((req,res)=>createSong(req,res)));
+app.get('/api/me/submissions',auth,onlyListener,asyncRoute(async(req,res)=>res.json(await Solicitud.find({usuarioId:req.user._id}).populate('cancionId','nombre estado').sort({createdAt:-1}))));
+app.get('/api/admin/submissions',auth,can('songs:review'),asyncRoute(async(req,res)=>res.json(await Solicitud.find({estado:'pendiente'}).populate('cancionId','nombre artistaNombre').sort({createdAt:1}))));
+app.post('/api/admin/submissions/:id/approve',auth,can('songs:review'),asyncRoute(async(req,res)=>{
+  const sol=await Solicitud.findOne({_id:asId(req.params.id),estado:'pendiente'});if(!sol)fail('Solicitud no encontrada.',404);
+  await Cancion.updateOne({_id:sol.cancionId,estado:'pendiente'},{$set:{estado:'publicada'}});
+  sol.estado='aprobada';sol.revisadoPor=req.user._id;sol.fechaRevision=new Date();await sol.save();
+  await audit(req.user,'aprobar','solicitudes',sol._id);res.json({ok:true});
+}));
+// Edición de canción del propio usuario: nunca cambia propiedad, licencia, audio ni estado.
+const ownSongEditSchema=z.object({
+  nombre:z.string().trim().min(1).max(200).optional(),
+  artistaNombre:z.string().trim().min(1).max(100).optional(),
+  generoId:z.string().optional(),
+  tipo:z.enum(['cancion','instrumental','remix','en_vivo']).optional(),
+  clasificacion:z.enum(['todo_publico','explicita']).optional()
+}).strict().refine(x=>Object.keys(x).length>0,'No hay cambios.');
+app.get('/api/me/songs',auth,onlyListener,asyncRoute(async(req,res)=>{
+  res.json(await Cancion.find({creadoPor:req.user._id}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).lean());
+}));
+app.patch('/api/me/songs/:id',auth,onlyListener,asyncRoute(async(req,res)=>{
+  const data=schemaCheck(ownSongEditSchema,req.body);
+  if(data.generoId && !(await Genero.exists({_id:asId(data.generoId),activo:true})))fail('Género no disponible.');
+  const song=await Cancion.findOne({_id:asId(req.params.id),creadoPor:req.user._id,estado:{$ne:'desactivada'}});
+  if(!song)fail('Canción propia no encontrada o desactivada.',404);
+  Object.assign(song,data);
+  // Una canción publicada modificada requiere revisión de nuevo.
+  if(song.estado==='publicada'){
+    song.estado='pendiente';
+    await Solicitud.updateOne({cancionId:song._id},{$set:{estado:'pendiente'},$unset:{revisadoPor:1,fechaRevision:1,motivoRechazo:1}},{upsert:true});
+  }
+  await song.save();
+  await audit(req.user,'editar_propia','canciones',song._id);
+  res.json({song:presentSong(song)});
+}));
+// CRUD administrativo de géneros; borrado lógico para no romper canciones históricas.
+app.get('/api/admin/genres',auth,can('genres:manage'),asyncRoute(async(_req,res)=>res.json(await Genero.find().sort({nombre:1}).lean())));
+app.patch('/api/admin/genres/:id',auth,can('genres:manage'),asyncRoute(async(req,res)=>{
+  const data=schemaCheck(z.object({nombre:z.string().trim().min(2).max(80).optional(),descripcion:z.string().trim().max(500).optional()}).strict().refine(x=>Object.keys(x).length>0),req.body);
+  const genre=await Genero.findByIdAndUpdate(asId(req.params.id),{$set:data},{new:true,runValidators:true});
+  if(!genre)fail('Género no encontrado.',404);
+  await audit(req.user,'editar','generos',genre._id);res.json(genre);
+}));
+app.delete('/api/admin/genres/:id',auth,can('genres:manage'),asyncRoute(async(req,res)=>{
+  const genre=await Genero.findById(asId(req.params.id));if(!genre)fail('Género no encontrado.',404);
+  if(await Cancion.exists({generoId:genre._id,estado:{$ne:'desactivada'}}))fail('Este género tiene canciones activas o pendientes; reasígnalas antes de desactivarlo.',409);
+  genre.activo=false;await genre.save();await audit(req.user,'desactivar','generos',genre._id);res.json({ok:true});
+}));
+app.patch('/api/admin/genres/:id/restore',auth,can('genres:manage'),asyncRoute(async(req,res)=>{
+  const genre=await Genero.findByIdAndUpdate(asId(req.params.id),{$set:{activo:true}},{new:true});
+  if(!genre)fail('Género no encontrado.',404);await audit(req.user,'reactivar','generos',genre._id);res.json(genre);
+}));
+// Usuarios registrados: solo se pueden bloquear cuentas normales, no cuentas de personal.
+app.get('/api/admin/users',auth,can('users:manage'),asyncRoute(async(_req,res)=>{
+  res.json(await Usuario.find({rol:'usuario'}).select('nombre correo rol estado createdAt').sort({createdAt:-1}).limit(500).lean());
+}));
+app.patch('/api/admin/users/:id/status',auth,can('users:manage'),asyncRoute(async(req,res)=>{
+  const {estado}=schemaCheck(z.object({estado:z.enum(['activo','suspendido'])}).strict(),req.body);
+  const target=await Usuario.findOneAndUpdate({_id:asId(req.params.id),rol:'usuario'},{$set:{estado}},{new:true});
+  if(!target)fail('Usuario no encontrado.',404);
+  await audit(req.user,estado==='activo'?'desbloquear':'bloquear','usuarios',target._id);
+  res.json({user:{id:target._id,nombre:target.nombre,estado:target.estado}});
+}));
+app.get('/api/admin/employees',auth,can('employees:manage'),asyncRoute(async(_req,res)=>{
+  res.json(await Empleado.find().populate('usuarioId','nombre correo rol estado').sort({createdAt:-1}).lean());
+}));
+app.patch('/api/admin/employees/:id',auth,can('employees:manage'),asyncRoute(async(req,res)=>{
+  if(req.user.rol!=='superadmin')fail('Solo el superadmin puede modificar empleados.',403);
+  const data=schemaCheck(z.object({puesto:z.string().trim().min(2).max(100).optional(),permisos:z.array(z.string()).optional(),estado:z.enum(['activo','suspendido']).optional()}).strict().refine(x=>Object.keys(x).length>0),req.body);
+  if(data.permisos?.some(x=>!permissions.has(x)))fail('Permiso inválido.');
+  const employee=await Empleado.findById(asId(req.params.id));if(!employee)fail('Empleado no encontrado.',404);
+  Object.assign(employee,data);await employee.save();
+  if(data.estado)await Usuario.updateOne({_id:employee.usuarioId,rol:{$ne:'superadmin'}},{$set:{estado:data.estado}});
+  await audit(req.user,'editar','empleados',employee._id);res.json({ok:true});
+}));
+app.delete('/api/admin/employees/:id',auth,can('employees:manage'),asyncRoute(async(req,res)=>{
+  if(req.user.rol!=='superadmin')fail('Solo el superadmin puede desactivar empleados.',403);
+  const employee=await Empleado.findById(asId(req.params.id));if(!employee)fail('Empleado no encontrado.',404);
+  employee.estado='suspendido';await employee.save();
+  await Usuario.updateOne({_id:employee.usuarioId,rol:{$ne:'superadmin'}},{$set:{estado:'suspendido'}});
+  await audit(req.user,'desactivar','empleados',employee._id);res.json({ok:true});
+}));
+app.delete('/api/admin/songs/:id',auth,can('songs:delete'),asyncRoute(async(req,res)=>{
+  const song=await Cancion.findByIdAndUpdate(asId(req.params.id),{estado:'desactivada'},{new:true});
+  if(!song)fail('Canción no encontrada.',404);
+  await audit(req.user,'desactivar','canciones',song._id);
+  res.json({ok:true,mensaje:'Canción desactivada; se conservan los históricos.'});
+}));
+app.post('/api/admin/employees',auth,can('employees:manage'),asyncRoute(async(req,res)=>{
+  // Solo el superadmin crea cuentas con privilegios en esta etapa.
+  if(req.user.rol!=='superadmin')fail('Solo el superadmin puede dar de alta empleados.',403);
+  const data=schemaCheck(z.object({
+    nombre:z.string().min(2),correo:z.email().transform(x=>x.toLowerCase()),password:z.string().min(12),
+    puesto:z.string().min(2),rol:z.enum(['empleado','administrador']),
+    permisos:z.array(z.string()).default([])
+  }),req.body);
+  if(data.permisos.some(x=>!permissions.has(x)))fail('Se especificó un permiso no reconocido.');
+  if(await Usuario.exists({correo:data.correo}))fail('Correo ya registrado.',409);
+  const user=await Usuario.create({nombre:data.nombre,correo:data.correo,passwordHash:await bcrypt.hash(data.password,12),rol:data.rol});
+  await Empleado.create({usuarioId:user._id,numeroEmpleado:`MA-${randomBytes(4).toString('hex').toUpperCase()}`,puesto:data.puesto,permisos:data.permisos,registradoPor:req.user._id});
+  await audit(req.user,'crear','empleados',user._id);res.status(201).json({user:publicUser(user)});
+}));
+app.use((_req,res)=>res.status(404).json({error:'Ruta inexistente.'}));
+app.use((err,_req,res,_next)=>{
+  if(err.code===11000)return res.status(409).json({error:'Registro duplicado.'});
+  if(err instanceof multer.MulterError)return res.status(400).json({error:`Archivo rechazado: ${err.message}`});
+  if(err.name==='ValidationError' || err.name==='CastError')return res.status(400).json({error:'Datos inválidos.'});
+  if(err.message==='Solo audio MP3, WAV, M4A u OGG.')return res.status(400).json({error:err.message});
+  console.error(err);
+  res.status(err.status||500).json({error:err.status?err.message:'Error interno del servidor.'});
+});
+const port=Number(process.env.PORT||4000);
+await mongoose.connect(process.env.MONGODB_URI);
+app.listen(port,'0.0.0.0',()=>console.log(`MusicAlg API escuchando en puerto ${port}`));

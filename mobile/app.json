@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "MusicAlg",
+    "slug": "musicalg",
+    "scheme": "musicalg",
+    "version": "0.3.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.example.musicalg",
+      "permissions": []
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
