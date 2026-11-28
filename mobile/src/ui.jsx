@@ -68,14 +68,14 @@ export function SongRow({song,onPress}){
 }
 
 const styles=StyleSheet.create({
-  root:{flex:1,backgroundColor:c.bg,overflow:'hidden'},
+  root:{flex:1,backgroundColor:'#050C0F',overflow:'hidden'},
   rose:{position:'absolute',top:0,left:0,right:0,width:'100%',height:420,opacity:.17},
   tint:{position:'absolute',top:0,left:0,right:0,height:420,backgroundColor:'rgba(1,13,15,.42)'},
-  content:{paddingTop:34,paddingBottom:125,flexGrow:1},
+  content:{paddingTop:28,paddingBottom:190,flexGrow:1},
   fixedContent:{flex:1,paddingTop:30,paddingBottom:25},
   contentInner:{width:'100%',alignSelf:'center',minWidth:0},
   panel:{
-    backgroundColor:'rgba(8,27,28,.96)',borderWidth:1,borderColor:c.border,
+    backgroundColor:'rgba(9,25,28,.97)',borderWidth:1,borderColor:c.border,
     borderRadius:22,padding:20,marginBottom:17,
     ...Platform.select({web:{boxShadow:'0 12px 32px rgba(0,0,0,.15)'},default:{elevation:2}})
   },
