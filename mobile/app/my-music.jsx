@@ -1,54 +1,199 @@
-import React,{useEffect,useState} from 'react';
-import {View,Text,TextInput,TouchableOpacity,Alert,StyleSheet,ActivityIndicator,useWindowDimensions} from 'react-native';
+import React,{useCallback,useState} from 'react';
+import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,Platform,useWindowDimensions} from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import {router,useFocusEffect,Redirect} from 'expo-router';
 import {useSession} from '../src/session';
 import {request,API_URL} from '../src/api';
-import {MusicScreen,Heading,Panel,ActionButton,Tag,Empty} from '../src/ui';
+import {MusicScreen} from '../src/ui';
+import {Cover,PageTitle,Section,Pill,EmptyPanel,ErrorText,ink,duration} from '../src/design';
 import {colors as c} from '../src/theme';
+
 const types=[['cancion','Canción'],['instrumental','Instrumental'],['remix','Remix'],['en_vivo','En vivo']];
+const ratings=[['todo_publico','Todo público'],['explicita','Explícita']];
 const initial={nombre:'',artistaNombre:'',generoId:'',duracion:'180',licencia:'',tipo:'cancion',clasificacion:'todo_publico'};
+const statuses=['Todas','Pendientes','Publicadas','Desactivadas'];
+
 export default function MyMusic(){
- const {width}=useWindowDimensions();const wide=width>=960;
- const {token,user}=useSession();
- const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]),[busy,setBusy]=useState(false),[editing,setEditing]=useState(null),[file,setFile]=useState(null);
- const [form,setForm]=useState(initial);
- const set=(k,v)=>setForm(f=>({...f,[k]:v}));
- async function load(){try{const [s,g]=await Promise.all([request('/me/songs',{token}),request('/genres',{token})]);setSongs(s);setGenres(g);}catch(e){Alert.alert('Error',e.message);}}
- useEffect(()=>{if(token&&user?.rol==='usuario')load();},[token,user?.rol]);
- function edit(s){setEditing(s._id);setFile(null);setForm({nombre:s.nombre,artistaNombre:s.artistaNombre,generoId:String(s.generoId?._id||s.generoId),duracion:String(s.duracion),licencia:s.licencia,tipo:s.tipo,clasificacion:s.clasificacion});}
- function clear(){setEditing(null);setFile(null);setForm(initial);}
- async function pick(){try{const r=await DocumentPicker.getDocumentAsync({type:['audio/mpeg','audio/wav','audio/x-wav','audio/mp4','audio/ogg'],copyToCacheDirectory:true});if(!r.canceled&&r.assets?.[0])setFile(r.assets[0]);}catch(e){Alert.alert('Archivo',e.message);}}
- async function save(){
-  if(!form.nombre.trim()||!form.artistaNombre.trim()||!form.generoId)return Alert.alert('Datos incompletos','Completa nombre, artista y género.');
-  if(!editing&&!file)return Alert.alert('Audio faltante','Selecciona un audio propio o autorizado.');
-  if(!editing&&!form.licencia.trim())return Alert.alert('Licencia','Indica por qué tienes derecho a publicar la canción.');
-  setBusy(true);try{
-   if(editing){await request(`/me/songs/${editing}`,{token,method:'PATCH',body:{nombre:form.nombre,artistaNombre:form.artistaNombre,generoId:form.generoId,tipo:form.tipo,clasificacion:form.clasificacion}});Alert.alert('Guardado','Cambios guardados. Una canción publicada volverá a revisión.');}
-   else{
-    const f=new FormData();Object.entries({...form,derechosConfirmados:'true'}).forEach(([k,v])=>f.append(k,String(v)));
-    f.append('audio',{uri:file.uri,name:file.name||'audio.mp3',type:file.mimeType||'audio/mpeg'});
-    const response=await fetch(`${API_URL}/me/submissions`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:f});
-    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'No se pudo subir.');
-    Alert.alert('Enviada','Tu canción está pendiente de revisión administrativa.');
-   }
-   clear();await load();
-  }catch(e){Alert.alert('Error',e.message);}finally{setBusy(false);}
+ const {token,user,ready}=useSession();
+ const {width}=useWindowDimensions();
+ const desktop=width>=1000;
+ const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]);
+ const [status,setStatus]=useState('Todas'),[editing,setEditing]=useState(null),[form,setForm]=useState(initial);
+ const [file,setFile]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const [error,setError]=useState(''),[notice,setNotice]=useState('');
+ const set=(key,value)=>setForm(s=>({...s,[key]:value}));
+ const load=useCallback(()=>{
+   if(!token||user?.rol!=='usuario')return;
+   let active=true;setLoading(true);
+   Promise.all([request('/me/songs',{token}),request('/genres',{token})])
+     .then(([songs,genres])=>{if(active){setSongs(songs||[]);setGenres(genres||[]);}})
+     .catch(e=>{if(active)setError(e.message)})
+     .finally(()=>{if(active)setLoading(false)});
+   return()=>{active=false;};
+ },[token,user?.rol]);
+ useFocusEffect(load);
+ if(ready&&!token)return <Redirect href="/login"/>;
+ if(ready&&user?.rol!=='usuario')return <Redirect href="/admin"/>;
+ const shown=songs.filter(s=>status==='Todas'||(status==='Pendientes'&&s.estado==='pendiente')||
+   (status==='Publicadas'&&s.estado==='publicada')||(status==='Desactivadas'&&s.estado==='desactivada'));
+ function edit(song){
+   setError('');setNotice('');setEditing(song._id);setFile(null);setConfirmed(false);
+   setForm({nombre:song.nombre||'',artistaNombre:song.artistaNombre||'',generoId:String(song.generoId?._id||song.generoId||''),
+     duracion:String(song.duracion||180),licencia:song.licencia||'',tipo:song.tipo||'cancion',clasificacion:song.clasificacion||'todo_publico'});
  }
- if(user?.rol!=='usuario')return <MusicScreen><Empty>La creación musical está disponible para cuentas de usuario.</Empty></MusicScreen>;
- return <MusicScreen><Heading subtitle="Sube tus audios y edita las canciones que has creado.">Mis canciones</Heading>
-  <View style={[styles.sections,wide&&styles.sectionsWide]}><View style={styles.catalogColumn}><Panel><Text style={styles.section}>♫  Mi catálogo</Text><Text style={styles.muted}>Puedes editar tus canciones, pero no eliminarlas.</Text>
-   {songs.map(s=><TouchableOpacity activeOpacity={.75} style={[styles.songCard,editing===s._id&&styles.selectedSong]} key={s._id} onPress={()=>edit(s)}><View style={styles.square}><Text style={{fontSize:20,color:c.aqua}}>♫</Text></View><View style={{flex:1}}><Text style={styles.bold}>{s.nombre}</Text><Text style={styles.mutedSmall}>{s.artistaNombre} · {s.estado}</Text></View><Text style={styles.aqua}>Editar →</Text></TouchableOpacity>)}
-   {!songs.length&&<Text style={styles.muted}>Todavía no has subido ninguna canción.</Text>}
-   <ActionButton secondary style={{marginTop:16}} onPress={clear}>＋  Nueva canción</ActionButton>
-  </Panel></View>
-  <View style={styles.editorColumn}><Panel><Text style={styles.section}>{editing?'Editar mi canción':'Subir nueva canción'}</Text><Text style={styles.muted}>{editing?'Modifica el título, artista, género o clasificación.':'Los audios necesitan autorización y aprobación antes de publicarse.'}</Text>
-   {['nombre','artistaNombre'].map(k=><View key={k} style={styles.field}><Text style={styles.label}>{k==='nombre'?'Nombre de la canción':'Nombre del artista'}</Text><TextInput placeholder={k==='nombre'?'Escribe el título':'Escribe el artista'} placeholderTextColor={c.muted} style={styles.input} value={form[k]} onChangeText={v=>set(k,v)}/></View>)}
-   <Text style={styles.label}>Género musical</Text><View style={styles.choices}>{genres.map(g=><Tag key={g._id} active={form.generoId===g._id} onPress={()=>set('generoId',g._id)}>{g.nombre}</Tag>)}</View>
-   <Text style={styles.label}>Tipo de canción</Text><View style={styles.choices}>{types.map(([k,label])=><Tag key={k} active={form.tipo===k} onPress={()=>set('tipo',k)}>{label}</Tag>)}</View>
-   <Text style={styles.label}>Clasificación</Text><View style={styles.choices}>{[['todo_publico','Todo público'],['explicita','Explícita']].map(([k,label])=><Tag key={k} active={form.clasificacion===k} onPress={()=>set('clasificacion',k)}>{label}</Tag>)}</View>
-   {!editing&&<><View style={styles.field}><Text style={styles.label}>Duración (segundos)</Text><TextInput keyboardType="numeric" style={styles.input} value={form.duracion} onChangeText={v=>set('duracion',v)}/></View><View style={styles.field}><Text style={styles.label}>Derechos / licencia</Text><TextInput style={styles.input} value={form.licencia} onChangeText={v=>set('licencia',v)} placeholder="Ej. Música original, soy titular" placeholderTextColor={c.muted}/></View><ActionButton secondary onPress={pick}>{file?`✓  ${file.name}`:'↑  Seleccionar audio MP3, WAV, M4A u OGG'}</ActionButton><Text style={styles.muted}>Al enviarla confirmas que tienes los derechos para distribuirla. Máximo 25 MB por archivo.</Text></>}
-   <ActionButton disabled={busy} style={{marginTop:18}} onPress={save}>{busy?'Guardando…':editing?'Guardar edición →':'Enviar para revisión →'}</ActionButton>
-  </Panel></View></View><Text style={styles.footer}>El estudio de composición multipista llegará en una siguiente etapa.</Text>
+ function clear(){setEditing(null);setForm(initial);setFile(null);setConfirmed(false);setError('');setNotice('');}
+ async function pick(){
+   setError('');
+   try{
+     const result=await DocumentPicker.getDocumentAsync({
+       type:['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/ogg'],copyToCacheDirectory:true
+     });
+     const audio=result.assets?.[0];
+     if(!result.canceled&&audio){
+       if(audio.size>25*1024*1024)return setError('El archivo supera el máximo permitido de 25 MB.');
+       setFile(audio);
+     }
+   }catch(e){setError(e.message||'No se pudo seleccionar el audio.');}
+ }
+ async function save(){
+   setError('');setNotice('');
+   if(!form.nombre.trim()||!form.artistaNombre.trim()||!form.generoId)
+     return setError('Escribe el título, el artista y selecciona un género.');
+   if(!editing&&(!Number(form.duracion)||Number(form.duracion)<1||Number(form.duracion)>86400))
+     return setError('La duración debe estar entre 1 y 86400 segundos.');
+   if(!editing&&!file)return setError('Selecciona un archivo de audio autorizado.');
+   if(!editing&&form.licencia.trim().length<3)return setError('Explica qué derechos tienes sobre el audio.');
+   if(!editing&&!confirmed)return setError('Confirma que tienes autorización para distribuir esta canción.');
+   if(busy)return;
+   setBusy(true);
+   try{
+     if(editing){
+       await request(`/me/songs/${editing}`,{token,method:'PATCH',body:{
+         nombre:form.nombre.trim(),artistaNombre:form.artistaNombre.trim(),generoId:form.generoId,
+         tipo:form.tipo,clasificacion:form.clasificacion
+       }});
+       setNotice('Cambios guardados. Si la canción estaba publicada, puede volver a revisión.');
+     }else{
+       const payload=new FormData();
+       Object.entries({...form,nombre:form.nombre.trim(),artistaNombre:form.artistaNombre.trim(),derechosConfirmados:'true'})
+         .forEach(([k,v])=>payload.append(k,String(v)));
+       if(Platform.OS==='web'&&file.file){
+         payload.append('audio',file.file,file.name||'audio.mp3');
+       }else{
+         payload.append('audio',{uri:file.uri,name:file.name||'audio.mp3',type:file.mimeType||'audio/mpeg'});
+       }
+       const response=await fetch(`${API_URL}/me/submissions`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:payload});
+       const result=await response.json().catch(()=>({}));
+       if(!response.ok)throw new Error(result.error||'No se pudo enviar la canción.');
+       setNotice('Tu canción fue enviada y está pendiente de revisión administrativa.');
+     }
+     setEditing(null);setForm(initial);setFile(null);setConfirmed(false);
+     const updated=await request('/me/songs',{token});setSongs(updated||[]);
+     setStatus('Todas');
+   }catch(e){setError(e.message||'No fue posible guardar.');}
+   finally{setBusy(false);}
+ }
+ function input(key,label,hint,opts={}){
+   return <View key={key} style={styles.field}><Text style={styles.fieldLabel}>{label}</Text>
+     <TextInput style={styles.input} placeholder={hint} placeholderTextColor={c.muted}
+       keyboardType={opts.numeric?'numeric':'default'} value={form[key]} onChangeText={value=>set(key,value)}/></View>;
+ }
+ const counts={Todas:songs.length,Pendientes:songs.filter(s=>s.estado==='pendiente').length,
+   Publicadas:songs.filter(s=>s.estado==='publicada').length,Desactivadas:songs.filter(s=>s.estado==='desactivada').length};
+ return <MusicScreen innerMaxWidth={1210}>
+   <PageTitle eyebrow="TU ESTUDIO MUSICAL" title="Mis canciones" subtitle="Gestiona tus obras originales y consulta su estado de publicación."/>
+   <View style={styles.summary}><View style={styles.summaryIcon}><Text style={{fontSize:28,color:c.aqua}}>♫</Text></View>
+     <View style={{flex:1}}><Text style={styles.summaryTitle}>Tu espacio de creación</Text>
+       <Text style={styles.summarySub}>Solo podrás enviar música que sea tuya o que estés autorizado a distribuir.</Text></View>
+     <TouchableOpacity onPress={clear} style={styles.addNew} accessibilityRole="button"><Text style={styles.addNewText}>＋ Nueva canción</Text></TouchableOpacity>
+   </View>
+   <ErrorText message={error}/>{!!notice&&<View style={styles.success}><Text style={styles.successText}>{notice}</Text></View>}
+   <View style={[styles.columns,desktop&&styles.columnsDesktop]}>
+     <View style={[styles.catalog,desktop&&{flex:.85}]}>
+       <Section title="Tu catálogo" subtitle={`${songs.length} canciones registradas`}>
+         <View style={styles.filters}>{statuses.map(t=><Pill key={t} label={`${t} (${counts[t]})`} active={status===t} onPress={()=>setStatus(t)}/>)}</View>
+         {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:20}}/>}
+         {shown.map((song,i)=><TouchableOpacity accessibilityRole="button" key={song._id} onPress={()=>edit(song)}
+           style={[styles.songCard,editing===song._id&&{borderColor:c.aqua}]}>
+           <Cover uri={song.portadaUrl} size={57} index={i}/>
+           <View style={{flex:1,minWidth:0}}><Text style={styles.songTitle} numberOfLines={1}>{song.nombre}</Text>
+             <Text style={styles.songMeta} numberOfLines={1}>{song.artistaNombre} · {duration(song.duracion)}</Text>
+             <View style={[styles.status,{backgroundColor:song.estado==='publicada'?'#153D36':'#3B3028'}]}>
+               <Text style={[styles.statusText,{color:song.estado==='publicada'?'#82F5D2':'#F8C69B'}]}>
+                 {song.estado==='publicada'?'✓ Publicada':song.estado==='pendiente'?'◷ Pendiente':'Desactivada'}
+               </Text>
+             </View>
+           </View><Text style={styles.editArrow}>›</Text>
+         </TouchableOpacity>)}
+         {!loading&&!shown.length&&<EmptyPanel title="No hay canciones en esta sección" description="Sube tu primera canción o cambia el filtro para consultar tu catálogo."/>}
+       </Section>
+     </View>
+     <View style={[styles.editor,desktop&&{flex:1.15}]}>
+       <View style={styles.formCard}>
+         <Text style={styles.formTitle}>{editing?'Editar canción':'Subir una canción'}</Text>
+         <Text style={styles.formSub}>{editing?'Actualiza los datos de esta publicación.':'Completa los datos de tu audio para enviarlo a revisión.'}</Text>
+         <View style={styles.coverArea}><Cover size={92}/><View style={{flex:1,minWidth:0}}>
+           <Text style={styles.coverTitle}>Portada de tu canción</Text><Text style={styles.coverSub}>Por ahora se utiliza la portada predeterminada. La carga de imágenes llegará en otra actualización.</Text>
+         </View></View>
+         {input('nombre','Nombre de la canción *','Escribe el título')}
+         {input('artistaNombre','Artista *','Nombre artístico')}
+         <Text style={styles.fieldLabel}>Género musical *</Text>
+         <View style={styles.choices}>{genres.map(g=><Pill key={g._id} label={g.nombre} active={form.generoId===g._id} onPress={()=>set('generoId',g._id)}/>)}</View>
+         <Text style={styles.fieldLabel}>Tipo de canción</Text>
+         <View style={styles.choices}>{types.map(([k,label])=><Pill key={k} label={label} active={form.tipo===k} onPress={()=>set('tipo',k)}/>)}</View>
+         <Text style={styles.fieldLabel}>Clasificación</Text>
+         <View style={styles.choices}>{ratings.map(([k,label])=><Pill key={k} label={label} active={form.clasificacion===k} onPress={()=>set('clasificacion',k)}/>)}</View>
+         {!editing&&<>
+           {input('duracion','Duración en segundos *','Ej. 180',{numeric:true})}
+           {input('licencia','Derechos / licencia *','Soy el autor de la obra y del audio.')}
+           <TouchableOpacity onPress={pick} accessibilityRole="button" style={styles.fileButton}>
+             <Text style={styles.fileIcon}>↑</Text><View style={{flex:1,minWidth:0}}>
+               <Text style={styles.fileTitle}>{file?'✓ '+file.name:'Seleccionar archivo de audio'}</Text>
+               <Text style={styles.fileSub}>MP3, WAV, M4A u OGG · Máximo 25 MB</Text>
+             </View>
+           </TouchableOpacity>
+           <TouchableOpacity onPress={()=>setConfirmed(!confirmed)} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} style={styles.confirm}>
+             <View style={[styles.check,confirmed&&styles.checked]}><Text style={{color:confirmed?'#003D30':c.aqua,fontWeight:'900'}}>{confirmed?'✓':''}</Text></View>
+             <Text style={styles.confirmText}>Confirmo que poseo los derechos o la autorización para distribuir esta grabación.</Text>
+           </TouchableOpacity>
+         </>}
+         <View style={styles.formActions}>
+           {!!editing&&<TouchableOpacity onPress={clear} style={styles.cancel}><Text style={styles.cancelText}>Cancelar edición</Text></TouchableOpacity>}
+           <TouchableOpacity disabled={busy} onPress={save} style={[styles.send,busy&&{opacity:.55}]}>
+             <Text style={styles.sendText}>{busy?'Guardando…':editing?'Guardar cambios  →':'Enviar para revisión  →'}</Text>
+           </TouchableOpacity>
+         </View>
+       </View>
+     </View>
+   </View>
  </MusicScreen>;
 }
-const styles=StyleSheet.create({sections:{gap:20},sectionsWide:{flexDirection:'row',alignItems:'flex-start'},catalogColumn:{flex:0.85,minWidth:0},editorColumn:{flex:1.15,minWidth:0},section:{fontSize:20,fontWeight:'900',color:c.ink,marginBottom:9},muted:{color:c.muted,fontSize:13,lineHeight:21,marginBottom:14},mutedSmall:{color:c.muted,fontSize:12,marginTop:5},bold:{color:c.ink,fontSize:14,fontWeight:'800'},aqua:{color:c.aqua,fontWeight:'800',fontSize:12},songCard:{backgroundColor:c.bg,borderRadius:13,padding:12,borderWidth:1,borderColor:c.border,flexDirection:'row',alignItems:'center',gap:11,marginTop:9},selectedSong:{borderColor:c.aqua},square:{height:40,width:40,backgroundColor:c.surface2,borderRadius:10,alignItems:'center',justifyContent:'center'},field:{marginBottom:16},label:{color:c.ink,fontSize:13,fontWeight:'800',marginBottom:9,marginTop:5},input:{borderColor:c.border,borderWidth:1,borderRadius:12,color:c.ink,backgroundColor:c.bg,paddingHorizontal:14,minHeight:49},choices:{flexDirection:'row',flexWrap:'wrap',gap:0,marginBottom:14},footer:{color:c.muted,fontSize:12,lineHeight:20,textAlign:'center',marginTop:5}});
+const styles=StyleSheet.create({
+ summary:{flexDirection:'row',alignItems:'center',gap:14,flexWrap:'wrap',backgroundColor:'#102D2C',borderWidth:1,borderColor:'#2C7B68',padding:17,borderRadius:19,marginBottom:24},
+ summaryIcon:{width:56,height:56,backgroundColor:'#174D42',borderRadius:14,alignItems:'center',justifyContent:'center'},
+ summaryTitle:{fontWeight:'900',fontSize:17,color:c.ink},summarySub:{fontSize:12,color:ink.muted,lineHeight:18,marginTop:6},
+ addNew:{paddingVertical:12,paddingHorizontal:17,backgroundColor:c.aqua,borderRadius:13},addNewText:{color:'#002D27',fontWeight:'900',fontSize:12},
+ columns:{gap:23},columnsDesktop:{flexDirection:'row',alignItems:'flex-start'},catalog:{minWidth:0},editor:{minWidth:0},
+ filters:{flexDirection:'row',flexWrap:'wrap',gap:5,marginBottom:17},
+ songCard:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:ink.border,backgroundColor:ink.panel,padding:12,borderRadius:15,marginBottom:10},
+ songTitle:{color:c.ink,fontWeight:'900',fontSize:14},songMeta:{color:ink.muted,fontSize:11,marginTop:5},
+ status:{alignSelf:'flex-start',borderRadius:12,paddingVertical:4,paddingHorizontal:9,marginTop:7},
+ statusText:{fontSize:10,fontWeight:'850'},editArrow:{fontSize:24,color:c.aqua},
+ formCard:{borderRadius:20,borderWidth:1,borderColor:ink.border,backgroundColor:ink.panel,padding:22},
+ formTitle:{fontSize:21,fontWeight:'900',color:c.ink},formSub:{fontSize:12,color:ink.muted,lineHeight:20,marginTop:7,marginBottom:21},
+ coverArea:{flexDirection:'row',alignItems:'center',gap:15,padding:14,backgroundColor:'#122E2E',borderRadius:16,marginBottom:17},
+ coverTitle:{color:c.ink,fontSize:13,fontWeight:'900'},coverSub:{color:ink.muted,fontSize:11,lineHeight:18,marginTop:5},
+ field:{marginBottom:16},fieldLabel:{color:c.ink,fontWeight:'800',fontSize:13,marginBottom:10},
+ input:{minHeight:51,borderRadius:12,borderWidth:1,borderColor:'#26504F',backgroundColor:'#061619',color:c.ink,paddingHorizontal:14},
+ choices:{flexDirection:'row',flexWrap:'wrap',gap:3,marginBottom:18},
+ fileButton:{flexDirection:'row',gap:13,alignItems:'center',padding:17,borderRadius:14,borderWidth:1,borderColor:'#3C8F7F',borderStyle:'dashed',backgroundColor:'#112F2C',marginBottom:17},
+ fileIcon:{fontSize:31,color:c.aqua},fileTitle:{color:c.aqua,fontSize:13,fontWeight:'900'},fileSub:{color:ink.muted,fontSize:11,marginTop:5},
+ confirm:{flexDirection:'row',gap:11,alignItems:'center',paddingVertical:13},
+ check:{width:24,height:24,borderRadius:7,borderWidth:1,borderColor:c.aqua,alignItems:'center',justifyContent:'center'},
+ checked:{backgroundColor:c.aqua},confirmText:{flex:1,fontSize:12,color:ink.muted,lineHeight:19},
+ formActions:{flexDirection:'row',justifyContent:'flex-end',gap:9,marginTop:18,flexWrap:'wrap'},
+ cancel:{paddingVertical:14,paddingHorizontal:15,borderWidth:1,borderColor:'#41665F',borderRadius:12},
+ cancelText:{color:c.ink,fontWeight:'800'},send:{backgroundColor:c.aqua,paddingVertical:15,paddingHorizontal:21,borderRadius:12},
+ sendText:{fontWeight:'900',color:'#002D27'},success:{borderWidth:1,borderColor:'#268A6A',padding:13,backgroundColor:'#123C30',borderRadius:13,marginBottom:15},
+ successText:{color:'#A6FFE4',fontWeight:'800',fontSize:12,lineHeight:20}
+});
