@@ -49,9 +49,9 @@ export function Pill({label,active,onPress}){
     <Text style={[styles.pillText,active&&styles.pillTextActive]}>{label}</Text>
   </TouchableOpacity>;
 }
-export function SongLine({song,index=0,onError,right,compact=false}){
+export function SongLine({song,index=0,onError,right,compact=false,queue}){
   const {playSong}=useMusicPlayer();
-  const play=async()=>{try{await playSong(song);router.push('/player');}catch(e){onError?.(e.message);}};
+  const play=async()=>{try{await playSong(song,queue);router.push('/player');}catch(e){onError?.(e.message);}};
   return <View style={[styles.songLine,compact&&{paddingVertical:9}]}>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Reproducir ${song.nombre}`} onPress={play}
       style={styles.songMain} activeOpacity={.7}>
