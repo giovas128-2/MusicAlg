@@ -107,7 +107,7 @@ export default function Admin(){
   },[ready,staffRole,user?.rol,user?.permisos?.join(','),view]);
 
   const routes={
-    resumen:'/admin/stats',canciones:'/admin/songs',referencias:'/admin/references',generos:'/admin/genres',
+    resumen:'/admin/stats',canciones:'/admin/catalog',referencias:'/admin/references',generos:'/admin/genres',
     usuarios:'/admin/users',empleados:'/admin/employees',solicitudes:'/admin/submissions'
   };
   useEffect(()=>{
@@ -229,8 +229,13 @@ export default function Admin(){
         </Box>
         <Box style={styles.column}>
           <Text style={styles.sectionTitle}>Catálogo por género</Text>
+          <Text style={styles.description}>Canciones con audio autorizado + fichas informativas sin audio.</Text>
           {(data.porGenero||[]).slice(0,8).map(g=><View key={g.id} style={styles.genreStat}>
-            <Text style={styles.itemTitle}>{g.nombre}</Text><Text style={styles.highlight}>{fmt(g.canciones)}</Text>
+            <View style={{flex:1,minWidth:0}}>
+              <Text style={styles.itemTitle}>{g.nombre}</Text>
+              <Text style={styles.genreBreakdown}>{fmt(g.canciones)} con audio · {fmt(g.referencias)} fichas informativas</Text>
+            </View>
+            <Text style={styles.highlight}>{fmt((Number(g.canciones)||0)+(Number(g.referencias)||0))}</Text>
           </View>)}
           {!data.porGenero?.length&&<NoData>No hay géneros registrados.</NoData>}
         </Box>
@@ -271,19 +276,35 @@ export default function Admin(){
       </Item>)}
       {!items.length&&<NoData>El catálogo informativo todavía está vacío. {user.rol==='superadmin'?'Pulsa «Cargar 10 referencias iniciales» para registrarlas.':'El superadministrador puede cargar el catálogo inicial.'}</NoData>}
     </Box>;
-    if(view==='canciones')return <Box>
-      <Text style={styles.sectionTitle}>Catálogo y moderación</Text>
-      <Text style={styles.description}>Consulta canciones y desactiva publicaciones cuando sea necesario.</Text>
-      {items.map(s=><Item key={s._id} title={s.nombre} description={`${s.artistaNombre||'—'} · ${s.generoId?.nombre||'Sin género'}`}>
-        <View style={styles.actions}><Status value={s.estado}/>
-          {s.estado!=='desactivada'&&<Press compact danger disabled={busy}
-            onPress={()=>run(()=>request(`/admin/songs/${s._id}`,{token,method:'DELETE'}),'Canción desactivada.',`¿Desactivar «${s.nombre}»?`)}>
-            Desactivar
-          </Press>}
-        </View>
-      </Item>)}
-      {!items.length&&<NoData>No hay canciones para mostrar.</NoData>}
-    </Box>;
+    if(view==='canciones'){
+      const textFilter=filter.trim().toLocaleLowerCase('es');
+      const includesSearch=record=>JSON.stringify(record).toLocaleLowerCase('es').includes(textFilter);
+      const publishedSongs=(data.songs||[]).filter(includesSearch);
+      const references=(data.references||[]).filter(includesSearch);
+      return <Box>
+        <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
+        <Text style={styles.description}>Aquí aparece toda la música catalogada, incluida Electrónica. Las fichas informativas no contienen audio ni pueden desactivarse como canciones publicadas.</Text>
+        <Text style={styles.catalogSubheading}>♫  Canciones con audio ({publishedSongs.length})</Text>
+        {publishedSongs.map(song=><Item key={song._id} title={song.nombre} description={`${song.artistaNombre||'—'} · ${song.generoId?.nombre||'Sin género'}`}>
+          <View style={styles.actions}><Status value={song.estado}/>
+            {song.estado!=='desactivada'&&<Press compact danger disabled={busy}
+              onPress={()=>run(()=>request(`/admin/songs/${song._id}`,{token,method:'DELETE'}),'Canción desactivada.',`¿Desactivar «${song.nombre}»?`)}>
+              Desactivar
+            </Press>}
+          </View>
+        </Item>)}
+        {!publishedSongs.length&&<Text style={styles.muted}>No hay canciones con archivo de audio en esta búsqueda.</Text>}
+        <Text style={[styles.catalogSubheading,{marginTop:24}]}>♬  Fichas informativas ({references.length})</Text>
+        {references.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
+          description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
+          <View style={styles.actions}>
+            <Status value="sin audio"/>
+            <Text style={styles.muted}>QR: {r.qrCodigo||'Pendiente'}</Text>
+          </View>
+        </Item>)}
+        {!references.length&&<Text style={styles.muted}>No hay fichas informativas en esta búsqueda.</Text>}
+      </Box>;
+    }
     if(view==='generos')return <>
       <Box>
         <Text style={styles.sectionTitle}>{editGenre?'Editar género':'Crear género musical'}</Text>
@@ -480,7 +501,9 @@ const styles=StyleSheet.create({
   barTrack:{width:'75%',maxWidth:42,height:164,justifyContent:'flex-end',backgroundColor:'#122E2C',borderRadius:8,overflow:'hidden'},
   bar:{backgroundColor:c.aqua,width:'100%',borderRadius:8},
   barLabel:{color:c.muted,fontSize:10,marginTop:7},
-  genreStat:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:11,borderBottomWidth:1,borderColor:'#1D413A'},
+  genreStat:{flexDirection:'row',justifyContent:'space-between',gap:14,alignItems:'center',paddingVertical:11,borderBottomWidth:1,borderColor:'#1D413A'},
+  genreBreakdown:{fontSize:11,color:c.muted,marginTop:5},
+  catalogSubheading:{fontSize:16,color:c.aqua,fontWeight:'900',marginBottom:10},
   item:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:12,paddingVertical:15,borderBottomWidth:1,borderBottomColor:'#1D413A'},
   itemIcon:{width:42,height:42,borderRadius:11,backgroundColor:'#15443F',alignItems:'center',justifyContent:'center'},
   itemIconText:{fontSize:21,color:c.aqua},
