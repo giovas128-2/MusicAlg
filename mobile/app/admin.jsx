@@ -11,6 +11,7 @@ import {colors as c} from '../src/theme';
 const sections=[
   {id:'resumen',label:'Dashboard',icon:'▦',permission:'stats:view'},
   {id:'canciones',label:'Canciones',icon:'♫',permission:'songs:delete'},
+  {id:'artistas',label:'Artistas',icon:'♙',permission:'stats:view'},
   {id:'albumes',label:'Álbumes',icon:'▣',permission:'stats:view'},
   {id:'generos',label:'Géneros',icon:'◈',permission:'genres:manage'},
   {id:'usuarios',label:'Usuarios',icon:'♙',permission:'users:manage'},
@@ -100,6 +101,8 @@ export default function Admin(){
   const [filter,setFilter]=useState('');
   const [genreName,setGenreName]=useState('');
   const [editGenre,setEditGenre]=useState(null);
+  const [editArtist,setEditArtist]=useState(null);
+  const [editAlbum,setEditAlbum]=useState(null);
   const [staff,setStaff]=useState(initialStaff);
   const [editEmployee,setEditEmployee]=useState(null);
 
@@ -108,7 +111,7 @@ export default function Admin(){
   },[ready,staffRole,user?.rol,user?.permisos?.join(','),view]);
 
   const routes={
-    resumen:'/admin/stats',canciones:'/admin/catalog',albumes:'/albums',generos:'/admin/genres',
+    resumen:'/admin/stats',canciones:'/admin/catalog',artistas:'/admin/artists',albumes:'/albums',generos:'/admin/genres',
     usuarios:'/admin/users',empleados:'/admin/employees',solicitudes:'/admin/submissions'
   };
   useEffect(()=>{
@@ -136,7 +139,7 @@ export default function Admin(){
     }catch(e){setError(e.message);return false;}
     finally{setBusy(false);}
   }
-  function navigate(next){setView(next);setError('');setNotice('');setFilter('');setEditGenre(null);setEditEmployee(null);}
+  function navigate(next){setView(next);setError('');setNotice('');setFilter('');setEditGenre(null);setEditEmployee(null);setEditArtist(null);setEditAlbum(null);}
   const items=Array.isArray(data)?data.filter(row=>JSON.stringify(row).toLocaleLowerCase('es').includes(filter.toLocaleLowerCase('es'))):[];
   async function logout(){await signOut();router.replace('/login');}
   async function loadStarterReferences(){
@@ -146,6 +149,43 @@ export default function Admin(){
       'Catálogo actualizado: 25 canciones informativas, 22 lanzamientos y 10 perfiles de artistas.',
       '¿Registrar o completar los 22 álbumes, EPs y sencillos, 25 fichas y 10 artistas? No se copiarán audios comerciales ni se duplicarán registros.'
     );
+  }
+  function editArtistRecord(artist){
+    setEditArtist({...artist,estilosTexto:(artist.estilos||[]).join(', ')});
+    setEditAlbum(null);setError('');setNotice('');
+  }
+  async function saveArtist(){
+    if(user?.rol!=='superadmin'||!editArtist)return;
+    const stylesList=editArtist.estilosTexto.split(',').map(v=>v.trim()).filter(Boolean);
+    if(stylesList.length>6||stylesList.some(v=>v.length>40))
+      return setError('Escribe máximo 6 estilos, separados por coma (40 caracteres cada uno).');
+    const fields={
+      descripcion:(editArtist.descripcion||'').trim(),
+      pais:(editArtist.pais||'').trim(),
+      estilos:stylesList
+    };
+    const ok=await run(()=>request(`/admin/artists/${editArtist._id}`,{
+      token,method:'PATCH',body:fields
+    }),'Perfil de artista guardado correctamente.');
+    if(ok)setEditArtist(null);
+  }
+  function editAlbumRecord(album){
+    setEditAlbum({...album,anioTexto:String(album.anio||'')});
+    setEditArtist(null);setError('');setNotice('');
+  }
+  async function saveAlbum(){
+    if(user?.rol!=='superadmin'||!editAlbum)return;
+    const year=Number(editAlbum.anioTexto);
+    if(!editAlbum.nombre?.trim()||!Number.isInteger(year)||year<1900||year>new Date().getFullYear()+1)
+      return setError('Escribe un nombre y un año válido para el lanzamiento.');
+    const fields={
+      nombre:editAlbum.nombre.trim(),descripcion:(editAlbum.descripcion||'').trim(),
+      anio:year,tipo:editAlbum.tipo||'album'
+    };
+    const ok=await run(()=>request(`/admin/albums/${editAlbum._id}`,{
+      token,method:'PATCH',body:fields
+    }),'Lanzamiento actualizado; las fichas relacionadas también se sincronizaron.');
+    if(ok)setEditAlbum(null);
   }
   async function createGenre(){
     if(!genreName.trim())return setError('Escribe el nombre del género.');
@@ -260,6 +300,45 @@ export default function Admin(){
         {!data.actividad?.length&&<NoData>No hay acciones registradas.</NoData>}
       </Box>
     </>;
+    if(view==='artistas')return <>
+      {user.rol==='superadmin'&&editArtist&&<Box>
+        <Text style={styles.sectionTitle}>Editar perfil de {editArtist.nombreArtistico}</Text>
+        <Text style={styles.description}>Estos cambios se reflejarán en la ficha del artista. Las fotos locales no se modifican.</Text>
+        <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
+          <View style={styles.column}>
+            <Field label="País" value={editArtist.pais||''}
+              onChangeText={v=>setEditArtist(a=>({...a,pais:v}))}/>
+            <Field label="Estilos separados por comas" value={editArtist.estilosTexto||''}
+              onChangeText={v=>setEditArtist(a=>({...a,estilosTexto:v}))}/>
+          </View>
+          <View style={styles.column}>
+            <Field label="Biografía" multiline value={editArtist.descripcion||''}
+              onChangeText={v=>setEditArtist(a=>({...a,descripcion:v}))}/>
+          </View>
+        </View>
+        <View style={styles.actions}>
+          <Press secondary compact onPress={()=>setEditArtist(null)}>Cancelar</Press>
+          <Press compact disabled={busy} onPress={saveArtist}>Guardar perfil</Press>
+        </View>
+      </Box>}
+      <Box>
+        <Text style={styles.sectionTitle}>Perfiles de artistas</Text>
+        <Text style={styles.description}>Consulta las fotografías, países, estilos y biografías de los diez artistas de electrónica. El superadministrador puede editar la información desde aquí.</Text>
+        {items.map((artist,i)=><View key={artist._id} style={styles.editorListRow}>
+          <Cover uri={artist.fotoUrl} size={80} shape="circle" index={i}/>
+          <View style={{flex:1,minWidth:145}}>
+            <Text style={styles.itemTitle}>{artist.nombreArtistico}</Text>
+            <Text style={styles.itemDescription}>{artist.pais||'País pendiente'} · {(artist.estilos||[]).join(' / ')||'Sin estilos'}</Text>
+            <Text numberOfLines={2} style={styles.itemDescription}>{artist.descripcion||'Biografía pendiente'}</Text>
+          </View>
+          <View style={styles.actions}>
+            <Press compact secondary onPress={()=>router.push({pathname:'/artist/[id]',params:{id:artist._id}})}>Ver perfil</Press>
+            {user.rol==='superadmin'&&<Press compact onPress={()=>editArtistRecord(artist)}>Editar</Press>}
+          </View>
+        </View>)}
+        {!items.length&&<NoData>Primero completa el catálogo musical desde Álbumes o Canciones.</NoData>}
+      </Box>
+    </>;
     if(view==='albumes')return <Box>
       <Text style={styles.sectionTitle}>Álbumes, EPs y sencillos</Text>
       <Text style={styles.description}>Los lanzamientos de electrónica se muestran con portadas conceptuales diseñadas para MusicAlg. No son las carátulas oficiales ni contienen archivos de audio comercial.</Text>
@@ -267,19 +346,45 @@ export default function Admin(){
         <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar 22 lanzamientos y perfiles</Press>
         <Text style={styles.muted}>La carga completa no duplica los registros de MongoDB y conserva cambios anteriores.</Text>
       </View>}
+      {user.rol==='superadmin'&&editAlbum&&<View style={styles.editorForm}>
+        <Text style={styles.sectionTitle}>Editar lanzamiento</Text>
+        <Text style={styles.description}>La portada se conserva. Al guardar el nombre o año se actualizarán también las fichas asociadas.</Text>
+        <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
+          <View style={styles.column}>
+            <Field label="Título del lanzamiento" value={editAlbum.nombre||''}
+              onChangeText={v=>setEditAlbum(a=>({...a,nombre:v}))}/>
+            <Field label="Año" value={editAlbum.anioTexto||''} keyboardType="numeric"
+              onChangeText={v=>setEditAlbum(a=>({...a,anioTexto:v}))}/>
+          </View>
+          <View style={styles.column}>
+            <Field label="Descripción" multiline value={editAlbum.descripcion||''}
+              onChangeText={v=>setEditAlbum(a=>({...a,descripcion:v}))}/>
+          </View>
+        </View>
+        <Label>Tipo de lanzamiento</Label>
+        <View style={styles.actions}>{[['album','Álbum'],['ep','EP'],['sencillo','Sencillo']].map(([value,label])=>
+          <Press key={value} compact secondary={editAlbum.tipo!==value}
+            onPress={()=>setEditAlbum(a=>({...a,tipo:value}))}>{label}</Press>)}</View>
+        <View style={[styles.actions,{marginTop:13}]}>
+          <Press compact secondary onPress={()=>setEditAlbum(null)}>Cancelar</Press>
+          <Press compact disabled={busy} onPress={saveAlbum}>Guardar lanzamiento</Press>
+        </View>
+      </View>}
       <View style={styles.albumAdminGrid}>
-        {items.map((album,i)=><TouchableOpacity key={album._id} accessibilityRole="button" activeOpacity={.8}
-           onPress={()=>router.push({pathname:'/album/[id]',params:{id:album._id}})}
-           style={styles.albumAdminCard}>
-          <Cover uri={album.portadaUrl} size={110} index={i}/>
+        {items.map((album,i)=><View key={album._id} style={styles.albumAdminCard}>
+          <Cover uri={album.portadaUrl} size={104} index={i}/>
           <View style={{flex:1,minWidth:0}}>
             <Text style={styles.itemTitle} numberOfLines={2}>{album.nombre}</Text>
             <Text style={styles.itemDescription} numberOfLines={2}>{album.artistaId?.nombreArtistico||'Artista'}</Text>
             <Text style={styles.albumAdminMeta}>{album.tipo==='sencillo'?'Sencillo':album.tipo==='ep'?'EP':'Álbum'} · {album.anio||'Sin fecha'}</Text>
-            <Text style={styles.albumAdminMeta}>Ficha informativa · {album.portadaConceptual?'Arte MusicAlg':'Portada pendiente'}</Text>
+            <Text style={styles.albumAdminMeta}>{album.origen==='referencia'?'Ficha informativa':'Música propia'} · {album.portadaConceptual?'Arte MusicAlg':'Portada pendiente'}</Text>
+            <View style={[styles.actions,{marginTop:9}]}>
+              <Press compact secondary onPress={()=>router.push({pathname:'/album/[id]',params:{id:album._id}})}>Ver</Press>
+              {user.rol==='superadmin'&&album.origen==='referencia'&&
+                <Press compact onPress={()=>editAlbumRecord(album)}>Editar</Press>}
+            </View>
           </View>
-          <Text style={{fontSize:24,color:c.aqua}}>›</Text>
-        </TouchableOpacity>)}
+        </View>)}
       </View>
       {!items.length&&<NoData>Los álbumes y sencillos aparecerán al completar el catálogo desde este botón.</NoData>}
     </Box>;
@@ -452,7 +557,7 @@ export default function Admin(){
           </View>
           {!!error&&<View style={styles.error}><Text style={styles.errorText}>{error}</Text></View>}
           {!!notice&&<View style={styles.notice}><Text style={styles.noticeText}>{notice}</Text></View>}
-          {['canciones','albumes','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
+          {['canciones','artistas','albumes','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
             placeholder="Buscar en esta sección…" placeholderTextColor={c.muted}
             accessibilityLabel="Buscar registros" value={filter} onChangeText={setFilter} style={styles.search}/>}
           {content()}
@@ -500,6 +605,8 @@ const styles=StyleSheet.create({
   metricIcon:{color:c.aqua,fontSize:24},
   metricValue:{fontSize:34,color:c.ink,fontWeight:'900',letterSpacing:-1},
   metricLabel:{fontSize:12,color:c.muted,fontWeight:'700'},
+  editorListRow:{flexDirection:'row',alignItems:'center',gap:15,flexWrap:'wrap',paddingVertical:15,borderBottomWidth:1,borderColor:'#254C43'},
+  editorForm:{borderWidth:1,borderColor:'#276F61',backgroundColor:'#0C2A27',padding:17,borderRadius:16,marginBottom:20},
   albumAdminGrid:{flexDirection:'row',flexWrap:'wrap',gap:13,marginTop:10},
   albumAdminCard:{flexDirection:'row',alignItems:'center',gap:13,borderWidth:1,borderColor:'#234C43',backgroundColor:'#10282B',borderRadius:15,padding:12,flexGrow:1,flexBasis:'46%',minWidth:270},
   albumAdminMeta:{color:c.aqua,fontSize:11,fontWeight:'800',marginTop:6},

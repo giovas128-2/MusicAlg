@@ -297,6 +297,56 @@ app.post('/api/me/playlists/:id/songs/:songId',auth,asyncRoute(async(req,res)=>{
 }));
 // Las fichas informativas son un catálogo distinto del audio publicado.
 // Lectura para personal autorizado a ver estadísticas; carga inicial solo superadmin.
+// Edición del catálogo escolar: únicamente superadmin puede cambiar datos.
+const artistEditSchema=z.object({
+  descripcion:z.string().trim().max(1500),
+  pais:z.string().trim().max(80),
+  estilos:z.array(z.string().trim().min(1).max(40)).max(6)
+}).strict();
+const albumEditSchema=z.object({
+  nombre:z.string().trim().min(1).max(200),
+  descripcion:z.string().trim().max(1500),
+  tipo:z.enum(['album','ep','sencillo']),
+  anio:z.coerce.number().int().min(1900).max(new Date().getFullYear()+1)
+}).strict();
+function requireSuperadmin(req){
+  if(req.user.rol!=='superadmin')fail('Solo el superadministrador puede editar perfiles y lanzamientos.',403);
+}
+app.get('/api/admin/artists',auth,can('stats:view'),asyncRoute(async(req,res)=>{
+  const artists=await Artista.find({slug:{$in:[
+    'alan-walker','avicii','calvin-harris','daft-punk','david-guetta',
+    'marshmello','martin-garrix','swedish-house-mafia','tiesto','zedd'
+  ]}}).select('nombreArtistico slug descripcion pais estilos fotoUrl').sort({nombreArtistico:1}).lean();
+  res.set('Cache-Control','no-store').json(artists.map(item=>artistForClient(item,req)));
+}));
+app.patch('/api/admin/artists/:id',auth,asyncRoute(async(req,res)=>{
+  requireSuperadmin(req);
+  const fields=schemaCheck(artistEditSchema,req.body);
+  const artist=await Artista.findOne({
+    _id:asId(req.params.id),
+    slug:{$in:[
+      'alan-walker','avicii','calvin-harris','daft-punk','david-guetta',
+      'marshmello','martin-garrix','swedish-house-mafia','tiesto','zedd'
+    ]}
+  });
+  if(!artist)fail('Artista del catálogo escolar no encontrado.',404);
+  Object.assign(artist,fields);
+  await artist.save();
+  await audit(req.user,'editar','artistas',artist._id);
+  res.set('Cache-Control','no-store').json({ok:true,artist:artistForClient(artist,req)});
+}));
+app.patch('/api/admin/albums/:id',auth,asyncRoute(async(req,res)=>{
+  requireSuperadmin(req);
+  const fields=schemaCheck(albumEditSchema,req.body);
+  const album=await Album.findOne({_id:asId(req.params.id),origen:'referencia'});
+  if(!album)fail('Solo se pueden editar lanzamientos informativos.',404);
+  Object.assign(album,fields);
+  await album.save();
+  // Mantener coherentes las fichas enlazadas si se edita un lanzamiento.
+  await ReferenciaMusical.updateMany({albumId:album._id},{$set:{album:fields.nombre,anio:fields.anio}});
+  await audit(req.user,'editar','albumes',album._id);
+  res.set('Cache-Control','no-store').json({ok:true,album:albumForClient(album,req)});
+}));
 app.get('/api/admin/references',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
   const entries=await ReferenciaMusical.find({genero:'Electrónica'})
     .select('clave nombre artistaNombre genero subgenero album anio estadoAudio estadoPortada qrCodigo')
