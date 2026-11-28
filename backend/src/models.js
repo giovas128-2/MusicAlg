@@ -70,6 +70,24 @@ songSchema.index({ estado: 1, generoId: 1, createdAt: -1 });
 songSchema.index({ nombre: 'text', artistaNombre: 'text' });
 export const Cancion = model('Cancion', songSchema, 'canciones');
 
+// Fichas de referencia: metadatos de canciones conocidas, SIN audio ni portadas sin licencia.
+// Nunca se mezclan con la colección 'canciones' (que solo contiene música autorizada).
+const referenciaMusicalSchema = new Schema({
+  clave: { type:String, required:true, unique:true, trim:true },
+  nombre: { type:String, required:true, trim:true, maxlength:200 },
+  artistaNombre: { type:String, required:true, trim:true, maxlength:150 },
+  genero: { type:String, default:'Electrónica' },
+  subgenero: { type:String, default:'' },
+  album: { type:String, default:'' },
+  anio: Number,
+  // Estos campos permanecen vacíos hasta documentar una licencia compatible.
+  portadaUrl: { type:String, default:'' },
+  estadoPortada: { type:String, enum:['pendiente','autorizada'], default:'pendiente' },
+  estadoAudio: { type:String, enum:['sin_licencia','autorizado'], default:'sin_licencia' },
+  qrCodigo: { type:String, required:true, unique:true }
+}, standard);
+export const ReferenciaMusical = model('ReferenciaMusical', referenciaMusicalSchema, 'referenciasMusicales');
+
 const playlistSchema = new Schema({
   usuarioId: { ...id, ref: 'Usuario', required: true },
   nombre: { type: String, required: true, trim: true, maxlength: 100 },
