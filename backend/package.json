@@ -7,8 +7,9 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node scripts/seed.js",
-    "check": "node --check src/server.js && node --check src/models.js && node --check src/storage.js && node --check scripts/seed.js && node --check scripts/seed-electronica-referencias.js",
-    "seed:electronica:referencias": "node scripts/seed-electronica-referencias.js"
+    "check": "node --check src/server.js && node --check src/models.js && node --check src/storage.js && node --check scripts/seed.js && node --check scripts/seed-electronica-referencias.js && node --check src/electronic-reference-seed.js",
+    "seed:electronica:referencias": "node scripts/seed-electronica-referencias.js",
+    "check:electronica": "node --input-type=module -e \"import {initialElectronicTracks,electronicArtists} from './src/electronic-reference-seed.js'; const keys=initialElectronicTracks.map(t=>t[0]); const slugs=new Set(electronicArtists.map(a=>a.slug)); if(keys.length!==25||new Set(keys).size!==25||electronicArtists.length!==10||initialElectronicTracks.some(t=>!slugs.has(t[3])))process.exit(1); console.log('25 fichas únicas y 10 artistas vinculados.');\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.800.0",
