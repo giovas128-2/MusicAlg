@@ -265,7 +265,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
   });
   const groupMonths = [{$match:{createdAt:{$gte:firstMonth}}},{$group:{_id:{$dateToString:{format:'%Y-%m',date:'$createdAt',timezone:'UTC'}},total:{$sum:1}}}];
   const [usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,referencias,
-    reproduccionesPorMes,cancionesPorMes,publicadasPorGenero,listaGeneros,recientes,actividad] = await Promise.all([
+    reproduccionesPorMes,cancionesPorMes,publicadasPorGenero,referenciasPorGenero,listaGeneros,recientes,actividad] = await Promise.all([
     Usuario.countDocuments({rol:'usuario'}),
     Cancion.countDocuments({estado:'publicada'}),
     Cancion.countDocuments({estado:'pendiente'}),
@@ -275,6 +275,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
     Historial.countDocuments(),Playlist.countDocuments(),Favorito.countDocuments(),ReferenciaMusical.countDocuments({genero:'Electrónica'}),
     Historial.aggregate(groupMonths),Cancion.aggregate(groupMonths),
     Cancion.aggregate([{$match:{estado:'publicada'}},{$group:{_id:'$generoId',total:{$sum:1}}}]),
+    ReferenciaMusical.aggregate([{$group:{_id:'$genero',total:{$sum:1}}}]),
     Genero.find({activo:true}).select('_id nombre').sort({nombre:1}).lean(),
     Cancion.find().select('nombre artistaNombre generoId estado createdAt').populate('generoId','nombre').sort({createdAt:-1}).limit(6).lean(),
     Bitacora.find().select('accion modulo createdAt usuarioId').populate('usuarioId','nombre').sort({createdAt:-1}).limit(5).lean()
@@ -283,7 +284,13 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
   for(const row of reproduccionesPorMes){const i=byMonth.get(row._id);if(i!==undefined)timeline[i].reproducciones=row.total;}
   for(const row of cancionesPorMes){const i=byMonth.get(row._id);if(i!==undefined)timeline[i].registradas=row.total;}
   const genreCounts=new Map(publicadasPorGenero.map(x=>[String(x._id),x.total]));
-  const porGenero=listaGeneros.map(g=>({id:String(g._id),nombre:g.nombre,canciones:genreCounts.get(String(g._id))||0})).sort((a,b)=>b.canciones-a.canciones||a.nombre.localeCompare(b.nombre,'es'));
+  const normalizeGenre=name=>String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
+  const referenceCounts=new Map(referenciasPorGenero.map(x=>[normalizeGenre(x._id),x.total]));
+  const porGenero=listaGeneros.map(g=>({
+    id:String(g._id),nombre:g.nombre,
+    canciones:genreCounts.get(String(g._id))||0,
+    referencias:referenceCounts.get(normalizeGenre(g.nombre))||0
+  })).sort((a,b)=>(b.canciones+b.referencias)-(a.canciones+a.referencias)||a.nombre.localeCompare(b.nombre,'es'));
   res.set('Cache-Control','no-store').json({
     usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,referencias,
     timeline,porGenero,
@@ -295,6 +302,15 @@ app.get('/api/admin/songs',auth,can('songs:delete'),asyncRoute(async(req,res)=>{
   const status=String(req.query.estado||'');const where=status?{estado:status}:{};
   const songs=await Cancion.find(where).select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre');
   res.json(songs.map(presentSong));
+}));
+// Catálogo unificado solo para la VISTA administrativa; los registros de referencia
+// no adquieren audio, estado de publicación ni permisos para reproducirse.
+app.get('/api/admin/catalog',auth,can('songs:delete'),asyncRoute(async(_req,res)=>{
+  const [songs,references]=await Promise.all([
+    Cancion.find().select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre'),
+    ReferenciaMusical.find().select('clave nombre artistaNombre genero album estadoAudio estadoPortada qrCodigo').sort({artistaNombre:1,nombre:1}).limit(100).lean()
+  ]);
+  res.set('Cache-Control','no-store').json({songs:songs.map(presentSong),references});
 }));
 app.post('/api/admin/genres',auth,can('genres:manage'),asyncRoute(async(req,res)=>{
   const {nombre}=schemaCheck(z.object({nombre:z.string().trim().min(2).max(80)}),req.body);
