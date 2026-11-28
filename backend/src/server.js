@@ -56,6 +56,15 @@ function can(code){return asyncRoute(async(req,res,next)=>{
 });}
 function onlyListener(req,res,next){if(req.user.rol!=='usuario') return res.status(403).json({error:'Solo usuarios musicales pueden crear o editar canciones.'}); next();}
 function publicUser(u){return {id:u._id,nombre:u.nombre,correo:u.correo,rol:u.rol};}
+async function publicAccount(u){
+  let permisos=[];
+  if(u.rol==='superadmin')permisos=[...permissions];
+  else if(u.rol==='administrador'||u.rol==='empleado'){
+    const staff=await Empleado.findOne({usuarioId:u._id,estado:'activo'}).select('permisos').lean();
+    permisos=staff?.permisos||[];
+  }
+  return {...publicUser(u),permisos};
+}
 function presentSong(song){
   const s=song.toObject ? song.toObject() : {...song};
   delete s.audioKey; delete s.derechosConfirmados;
@@ -75,9 +84,9 @@ app.post('/api/auth/login',asyncRoute(async(req,res)=>{
   const user=await Usuario.findOne({correo}).select('+passwordHash');
   if(!user || !(await bcrypt.compare(password,user.passwordHash)) || user.estado!=='activo')fail('Credenciales inválidas.',401);
   user.ultimoAcceso=new Date(); await user.save();
-  res.json({token:token(user),user:publicUser(user)});
+  res.json({token:token(user),user:await publicAccount(user)});
 }));
-app.get('/api/auth/me',auth,(req,res)=>res.json({user:publicUser(req.user)}));
+app.get('/api/auth/me',auth,asyncRoute(async(req,res)=>res.json({user:await publicAccount(req.user)})));
 app.get('/api/genres',asyncRoute(async(_req,res)=>res.json(await Genero.find({activo:true}).sort({nombre:1}).lean())));
 app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
   const page=Math.max(1,Math.min(1000,Number(req.query.page)||1));
