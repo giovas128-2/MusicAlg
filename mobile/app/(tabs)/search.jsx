@@ -105,8 +105,9 @@ export default function Search(){
       {!!visibleReferences.length&&<View style={styles.references}>
         <Text style={styles.catalogHeading}>Electrónica · fichas de canciones famosas</Text>
         <Text style={styles.referencesInfo}>Puedes escuchar estas canciones con los MP3 de tu laptop. Las grabaciones no se publican ni se envían al servidor.</Text>
-        {visibleReferences.map((item,i)=><TouchableOpacity key={item.clave} accessibilityRole="button"
-          accessibilityLabel={`Ver ficha de ${item.nombre}, sin audio`}
+        {visibleReferences.map((item,i)=><View key={item.clave} style={styles.referenceEntry}>
+        <TouchableOpacity accessibilityRole="button"
+          accessibilityLabel={`Ver ficha de ${item.nombre}`}
           onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
           style={styles.referenceRow}>
           <Cover size={55} index={i} uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl}/>
@@ -117,7 +118,8 @@ export default function Search(){
           </View>
           <Text style={styles.referenceArrow}>›</Text>
         </TouchableOpacity>
-        <ReferencePlay key={'play-'+item.clave} track={item} queue={visibleReferences} compact/>)}
+        <ReferencePlay track={item} queue={visibleReferences} compact/>
+        </View>)}
       </View>}
       {!loading&&!songs.length&&!visibleReferences.length&&<EmptyPanel icon="⌕"
         title="No encontramos canciones" description="Prueba otro nombre o género. Las fichas sin audio aparecerán dentro de Electrónica."/>}
@@ -147,7 +149,8 @@ const styles=StyleSheet.create({
   catalogHeading:{fontSize:16,fontWeight:'900',color:c.ink,marginBottom:10},
   references:{marginTop:15},
   referencesInfo:{color:ink.muted,fontSize:12,lineHeight:19,marginBottom:11},
-  referenceRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:11,borderBottomWidth:1,borderBottomColor:ink.border},
+  referenceEntry:{flexDirection:'row',alignItems:'center',gap:12,borderBottomWidth:1,borderBottomColor:ink.border},
+  referenceRow:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:12,paddingVertical:11},
   referenceBody:{flex:1,minWidth:0},
   referenceTitle:{color:c.ink,fontSize:14,fontWeight:'850'},
   referenceArtist:{color:ink.muted,fontSize:12,marginTop:5},
