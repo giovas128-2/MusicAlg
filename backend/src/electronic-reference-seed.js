@@ -87,8 +87,7 @@ export async function seedElectronicReferences(){
         slug:release.slug,nombre:release.nombre,
         artistaId:artistIds.get(release.artistaSlug),origen:'referencia',
         tipo:release.tipo,anio:release.anio,
-        descripcion:'Ficha de lanzamiento musical, sin audio comercial. La imagen es arte conceptual de MusicAlg.',
-        fechaLanzamiento:new Date(Date.UTC(release.anio,0,1))
+        descripcion:'Ficha de lanzamiento musical, sin audio comercial. La imagen es arte conceptual de MusicAlg.'
       });
       albumsCreated++;
     }
