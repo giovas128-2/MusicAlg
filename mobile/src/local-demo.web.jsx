@@ -6,24 +6,10 @@ import {useSession} from './session';
 import {MusicScreen} from './ui';
 import {Cover,PageTitle,EmptyPanel,ink} from './design';
 import {colors as c} from './theme';
+import {matchedTrack} from './local-audio-match.mjs';
 
 // Solo Expo Web: el navegador abre archivos elegidos por el usuario.
 // Ningún archivo MP3 se transmite a la API ni se guarda en el servidor.
-function simplify(text){
-  return String(text||'').normalize('NFD')
-    .replace(/[\u0300-\u036f]/g,'').toLowerCase()
-    .replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ')
-    .replace(/\s+/g,' ').trim();
-}
-function matchedTrack(fileName,catalog){
-  const filename=simplify(fileName.replace(/\.(mp3|m4a|wav|ogg|flac)$/i,''));
-  const candidates=catalog.filter(song=>{
-    const title=simplify(song.nombre);
-    const artist=simplify(song.artistaId?.nombreArtistico||song.artistaNombre?.split(/\s+(?:feat\.?|ft\.?)\s+/i)[0]);
-    return !!title&&!!artist&&filename.includes(title)&&filename.includes(artist);
-  });
-  return candidates.length===1?candidates[0].clave:null;
-}
 function Button({children,onPress,disabled=false,secondary=false}){
   return <TouchableOpacity accessibilityRole="button" disabled={disabled}
     onPress={onPress} style={[styles.button,secondary&&styles.secondary,disabled&&styles.disabled]}>
