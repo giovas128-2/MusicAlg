@@ -1,0 +1,36 @@
+name: MusicAlg - comprobar app y API
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/music-listener-experience-v07]
+jobs:
+  check-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Revisar sintaxis del backend
+        working-directory: backend
+        run: npm run check
+  build-expo-web:
+    runs-on: ubuntu-latest
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar dependencias de Expo Web
+        working-directory: mobile
+        run: npm install --no-audit --no-fund
+      - name: Comprobar bundle web
+        working-directory: mobile
+        run: npx expo export --platform web
+      - name: Comprobar bundle Android
+        working-directory: mobile
+        run: npx expo export --platform android

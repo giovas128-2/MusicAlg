@@ -1,20 +1,100 @@
-import React,{useState,useCallback} from 'react';
-import {View,Text,TextInput,TouchableOpacity,StyleSheet,Alert,useWindowDimensions} from 'react-native';
-import {useFocusEffect} from 'expo-router';
-import {request} from '../../src/api';
+import React,{useCallback,useState} from 'react';
+import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
+import {router,useFocusEffect} from 'expo-router';
 import {useSession} from '../../src/session';
-import {MusicScreen,Panel,Heading,SongRow,Empty,ActionButton} from '../../src/ui';
+import {request} from '../../src/api';
+import {MusicScreen} from '../../src/ui';
+import {PageTitle,Section,SongLine,AlbumTile,PlaylistTile,EmptyPanel,ErrorText,Pill,Grid,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+
+const tabs=['Playlists','Favoritos','Álbumes','Recientes'];
 export default function Library(){
- const {width}=useWindowDimensions();const wide=width>=960;
- const {token}=useSession();const [favorites,setFavorites]=useState([]),[playlists,setPlaylists]=useState([]),[name,setName]=useState('');
- const load=useCallback(()=>{if(!token)return;request('/me/favorites',{token}).then(setFavorites).catch(()=>{});request('/me/playlists',{token}).then(setPlaylists).catch(()=>{});},[token]);
- useFocusEffect(useCallback(()=>{load();},[load]));
- async function create(){if(!name.trim())return Alert.alert('MusicAlg','Escribe un nombre para la playlist.');try{await request('/me/playlists',{token,method:'POST',body:{nombre:name.trim()}});setName('');load();}catch(e){Alert.alert('MusicAlg',e.message)}}
- return <MusicScreen><Heading subtitle="Tu colección personal, organizada a tu manera.">Mi biblioteca</Heading>
-  <View style={[styles.sections,wide&&styles.sectionsWide]}><View style={styles.sectionColumn}><Panel><Text style={styles.title}>♬  Tus playlists</Text><Text style={styles.info}>Agrupa las canciones que más te gustan.</Text><View style={styles.form}><TextInput style={styles.input} placeholder="Nombre de una playlist" placeholderTextColor={c.muted} value={name} onChangeText={setName}/><TouchableOpacity accessibilityLabel="Crear playlist" style={styles.add} onPress={create}><Text style={{color:'#002922',fontSize:25,fontWeight:'900'}}>＋</Text></TouchableOpacity></View>{playlists.map(p=><View style={styles.item} key={p._id}><View style={styles.playlistIcon}><Text style={{color:c.aqua,fontSize:21}}>♫</Text></View><View><Text style={styles.itemTitle}>{p.nombre}</Text><Text style={styles.light}>{p.canciones?.length||0} canciones</Text></View></View>)}{!playlists.length&&<Text style={styles.info}>Aún no has creado playlists.</Text>}</Panel></View>
-  <View style={styles.sectionColumn}><Panel><Text style={styles.title}>♡  Canciones favoritas</Text><Text style={styles.info}>Tu música más especial.</Text>
-  {favorites.map(s=><SongRow key={s._id} song={s} onPress={m=>Alert.alert('MusicAlg',m)}/>)}{!favorites.length&&<Empty icon="♡">Tu lista de favoritos está vacía. Puedes agregar canciones desde el reproductor.</Empty>}</Panel></View></View>
- </MusicScreen>;
+  const {token}=useSession();
+  const {width}=useWindowDimensions();
+  const wide=width>=950;
+  const [tab,setTab]=useState('Playlists');
+  const [playlists,setPlaylists]=useState([]),[favorites,setFavorites]=useState([]),[albums,setAlbums]=useState([]),[recent,setRecent]=useState([]);
+  const [creating,setCreating]=useState(false),[name,setName]=useState(''),[description,setDescription]=useState('');
+  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const load=useCallback(()=>{
+    if(!token)return;
+    let active=true;
+    setLoading(true);
+    Promise.allSettled([
+      request('/me/playlists',{token}),request('/me/favorites',{token}),
+      request('/albums',{token}),request('/me/recent',{token})
+    ]).then(results=>{
+      if(!active)return;
+      const val=i=>results[i].status==='fulfilled'?results[i].value:null;
+      setPlaylists(val(0)||[]);setFavorites(val(1)||[]);setAlbums(val(2)||[]);setRecent(val(3)||[]);
+      const failure=results.find(x=>x.status==='rejected');
+      setError(failure?failure.reason?.message||'No fue posible cargar la biblioteca.':'');
+    }).finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  },[token]);
+  useFocusEffect(load);
+
+  async function create(){
+    if(!name.trim())return setError('Ponle un nombre a tu playlist.');
+    if(busy)return;
+    setBusy(true);setError('');
+    try{
+      const playlist=await request('/me/playlists',{token,method:'POST',body:{nombre:name.trim(),descripcion:description.trim()}});
+      setCreating(false);setName('');setDescription('');setTab('Playlists');setPlaylists(prev=>[playlist,...prev]);
+      setNotice('Playlist creada correctamente.');
+    }catch(e){setError(e.message);}finally{setBusy(false);}
+  }
+  const visible=tab==='Playlists'?playlists:tab==='Favoritos'?favorites:tab==='Álbumes'?albums:recent;
+  return <MusicScreen innerMaxWidth={1190}>
+    <PageTitle eyebrow="TU ESPACIO PERSONAL" title="Mi biblioteca" subtitle="Tus canciones favoritas, listas y álbumes en un solo lugar."
+      action={()=>setCreating(s=>!s)} actionLabel={creating?'Cancelar':'＋ Crear playlist'}/>
+    <View style={styles.tabs}>{tabs.map(t=><Pill key={t} label={t} active={tab===t} onPress={()=>setTab(t)}/>)}</View>
+    <ErrorText message={error}/>{!!notice&&<Text style={styles.notice}>{notice}</Text>}
+    {creating&&<View style={styles.createCard}>
+       <Text style={styles.createTitle}>＋  Nueva playlist</Text>
+       <Text style={styles.createSub}>Crea tu propia selección de canciones.</Text>
+       <TextInput placeholder="Nombre de la playlist" placeholderTextColor={c.muted} style={styles.input}
+         value={name} onChangeText={setName} maxLength={100}/>
+       <TextInput placeholder="Descripción (opcional)" placeholderTextColor={c.muted} style={[styles.input,{marginTop:11}]}
+         value={description} onChangeText={setDescription} maxLength={500} multiline/>
+       <View style={styles.actions}><TouchableOpacity onPress={()=>setCreating(false)} style={styles.cancel}>
+         <Text style={{color:c.ink,fontWeight:'800'}}>Cancelar</Text></TouchableOpacity>
+         <TouchableOpacity disabled={busy} onPress={create} style={styles.submit}>
+         <Text style={styles.submitText}>{busy?'Creando…':'Crear playlist  →'}</Text></TouchableOpacity></View>
+     </View>}
+    {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
+    {tab==='Playlists'&&<Section title="Tus playlists" subtitle={`${playlists.length} listas creadas`}>
+      {playlists.length?<Grid>{playlists.map((p,i)=><PlaylistTile key={p._id} index={i} playlist={p}
+        onPress={()=>router.push({pathname:'/playlist/[id]',params:{id:p._id}})}/>)}</Grid>:
+        !loading&&<EmptyPanel title="Aquí empieza tu colección" description="Crea una playlist y agrega tus canciones favoritas."
+          button="＋ Crear playlist" onPress={()=>setCreating(true)}/>}
+     </Section>}
+    {tab==='Favoritos'&&<Section title="Tus canciones favoritas" subtitle={`${favorites.length} canciones guardadas`}>
+      {favorites.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={visible} onError={setError}/>)}
+      {!loading&&!favorites.length&&<EmptyPanel icon="♡" title="Todavía no tienes favoritos" description="Toca el corazón del reproductor para guardar las canciones que más disfrutas." button="Buscar canciones" onPress={()=>router.push('/(tabs)/search')}/>}
+    </Section>}
+    {tab==='Álbumes'&&<Section title="Álbumes de MusicAlg" subtitle="Explora los lanzamientos disponibles">
+      {albums.length?<Grid>{albums.map((a,i)=><AlbumTile key={a._id} album={a} index={i}
+         onPress={()=>router.push({pathname:'/album/[id]',params:{id:a._id}})}/>)}</Grid>:!loading&&<EmptyPanel icon="▣" title="Aún no hay álbumes" description="Los álbumes aparecerán cuando los artistas los publiquen."/>}
+    </Section>}
+    {tab==='Recientes'&&<Section title="Escuchadas recientemente">
+      {recent.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={visible} onError={setError}/>)}
+      {!loading&&!recent.length&&<EmptyPanel title="Tu historial comienza con una canción" description="Lo que escuches en MusicAlg aparecerá aquí." button="Explorar música" onPress={()=>router.push('/(tabs)/search')}/>}
+    </Section>}
+    <TouchableOpacity onPress={()=>router.push('/my-music')} style={styles.creator} accessibilityRole="button">
+      <Text style={styles.creatorIcon}>♫</Text><View style={{flex:1}}>
+        <Text style={styles.creatorTitle}>Mis canciones</Text><Text style={styles.creatorSub}>Consulta tus publicaciones, edítalas o sube una nueva.</Text>
+      </View><Text style={{fontSize:24,color:c.aqua}}>›</Text>
+    </TouchableOpacity>
+  </MusicScreen>;
 }
-const styles=StyleSheet.create({sections:{gap:17},sectionsWide:{flexDirection:'row',alignItems:'flex-start'},sectionColumn:{flex:1,minWidth:0},title:{color:c.ink,fontSize:20,fontWeight:'900',marginBottom:10},info:{color:c.muted,fontSize:13,marginBottom:14,lineHeight:20},form:{flexDirection:'row',gap:9,marginBottom:13},input:{flex:1,backgroundColor:c.bg,color:c.ink,borderWidth:1,borderColor:c.border,borderRadius:12,paddingHorizontal:13,minHeight:49},add:{backgroundColor:c.aqua,borderRadius:12,justifyContent:'center',paddingHorizontal:13},item:{padding:12,backgroundColor:c.bg,borderRadius:13,marginTop:9,flexDirection:'row',alignItems:'center',gap:11},playlistIcon:{height:42,width:42,borderRadius:12,backgroundColor:c.surface2,alignItems:'center',justifyContent:'center'},itemTitle:{color:c.ink,fontWeight:'800'},light:{color:c.muted,marginTop:5,fontSize:12}});
+const styles=StyleSheet.create({
+  tabs:{flexDirection:'row',flexWrap:'wrap',gap:3,marginBottom:25},
+  createCard:{backgroundColor:ink.panel,borderWidth:1,borderColor:'#2B786A',borderRadius:19,padding:21,marginBottom:27,maxWidth:660},
+  createTitle:{color:c.ink,fontWeight:'900',fontSize:21},createSub:{color:ink.muted,fontSize:12,marginTop:7,marginBottom:16},
+  input:{minHeight:49,backgroundColor:ink.bg,borderColor:ink.border,borderWidth:1,borderRadius:12,color:c.ink,paddingHorizontal:15,paddingVertical:12},
+  actions:{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:15,flexWrap:'wrap'},cancel:{padding:13,backgroundColor:'#1B2B2E',borderRadius:11},submit:{paddingHorizontal:16,paddingVertical:13,backgroundColor:c.aqua,borderRadius:11},
+  submitText:{fontWeight:'900',color:'#002C26'},notice:{color:c.aqua,fontWeight:'800',marginBottom:15},
+  creator:{flexDirection:'row',alignItems:'center',gap:14,padding:18,borderRadius:17,backgroundColor:'#102B2C',borderWidth:1,borderColor:ink.border,marginTop:15},
+  creatorIcon:{fontSize:28,color:c.aqua},creatorTitle:{fontWeight:'900',color:c.ink,fontSize:15},creatorSub:{fontSize:12,color:ink.muted,marginTop:6,lineHeight:18}
+});
