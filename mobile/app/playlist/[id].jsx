@@ -19,7 +19,7 @@ export default function PlaylistDetail(){
  useFocusEffect(load);
  if(ready&&!token)return <Redirect href="/login"/>;
  const songs=playlist?.canciones||[],ids=new Set(songs.map(x=>String(x._id)));
- async function play(){if(!songs.length)return;try{await playSong(songs[0]);router.push('/player')}catch(e){setError(e.message)}}
+ async function play(){if(!songs.length)return;try{await playSong(songs[0],songs);router.push('/player')}catch(e){setError(e.message)}}
  async function add(song){
    if(!playlist||busy)return;setBusy(true);setError('');setNotice('');
    try{await request(`/me/playlists/${playlist._id}/songs/${song._id}`,{token,method:'POST'});
@@ -51,7 +51,7 @@ export default function PlaylistDetail(){
       {!available.some(s=>!ids.has(String(s._id)))&&<EmptyPanel title="No hay más canciones por agregar" description="Cuando se publiquen nuevas canciones, aparecerán aquí."/>}
     </Section>}
     <Section title="Canciones de esta playlist">
-      {songs.length?songs.map((s,i)=><SongLine key={s._id} song={s} index={i} onError={setError}/>):
+      {songs.length?songs.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={songs} onError={setError}/>):
         <EmptyPanel icon="♫" title="Tu playlist está vacía" description="Agrega canciones para comenzar a escucharla." button="＋ Agregar canciones" onPress={()=>setAdding(true)}/>}
     </Section>
    </>}
