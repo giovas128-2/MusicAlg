@@ -265,7 +265,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
   });
   const groupMonths = [{$match:{createdAt:{$gte:firstMonth}}},{$group:{_id:{$dateToString:{format:'%Y-%m',date:'$createdAt',timezone:'UTC'}},total:{$sum:1}}}];
   const [usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,referencias,
-    reproduccionesPorMes,cancionesPorMes,publicadasPorGenero,referenciasPorGenero,listaGeneros,recientes,actividad] = await Promise.all([
+    reproduccionesPorMes,cancionesPorMes,publicadasPorGenero,referenciasPorGenero,listaGeneros,recientes,referenciasRecientes,actividad] = await Promise.all([
     Usuario.countDocuments({rol:'usuario'}),
     Cancion.countDocuments({estado:'publicada'}),
     Cancion.countDocuments({estado:'pendiente'}),
@@ -278,6 +278,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
     ReferenciaMusical.aggregate([{$group:{_id:'$genero',total:{$sum:1}}}]),
     Genero.find({activo:true}).select('_id nombre').sort({nombre:1}).lean(),
     Cancion.find().select('nombre artistaNombre generoId estado createdAt').populate('generoId','nombre').sort({createdAt:-1}).limit(6).lean(),
+    ReferenciaMusical.find().select('nombre artistaNombre genero createdAt').sort({createdAt:-1}).limit(6).lean(),
     Bitacora.find().select('accion modulo createdAt usuarioId').populate('usuarioId','nombre').sort({createdAt:-1}).limit(5).lean()
   ]);
   const byMonth=new Map(timeline.map((item,i)=>[item.mes,i]));
@@ -295,6 +296,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
     usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,referencias,
     timeline,porGenero,
     recientes:recientes.map(s=>({id:String(s._id),nombre:s.nombre,artista:s.artistaNombre,genero:s.generoId?.nombre||'Sin género',estado:s.estado,fecha:s.createdAt})),
+    referenciasRecientes:referenciasRecientes.map(s=>({id:String(s._id),nombre:s.nombre,artista:s.artistaNombre,genero:s.genero,fecha:s.createdAt})),
     actividad:actividad.map(a=>({id:String(a._id),accion:a.accion,modulo:a.modulo,usuario:a.usuarioId?.nombre||'Sistema',fecha:a.createdAt}))
   });
 }));
