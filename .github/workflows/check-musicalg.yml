@@ -31,3 +31,6 @@ jobs:
       - name: Comprobar bundle web
         working-directory: mobile
         run: npx expo export --platform web
+      - name: Comprobar bundle Android
+        working-directory: mobile
+        run: npx expo export --platform android
