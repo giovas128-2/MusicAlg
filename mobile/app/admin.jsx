@@ -3,6 +3,7 @@ import {View,Text,TextInput,TouchableOpacity,ScrollView,ActivityIndicator,StyleS
 import {Redirect,router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSession} from '../src/session';
+import {isStaffRole} from '../src/access';
 import {request} from '../src/api';
 import {colors as c} from '../src/theme';
 
@@ -84,7 +85,7 @@ export default function Admin(){
   const insets=useSafeAreaInsets();
   const desktop=width>=970;
   const tablet=width>=680;
-  const staffRole=['superadmin','administrador','empleado'].includes(user?.rol);
+  const staffRole=isStaffRole(user?.rol);
   const can=code=>user?.rol==='superadmin'||!!user?.permisos?.includes(code);
   const nav=sections.filter(s=>!s.permission||can(s.permission));
   const [view,setView]=useState('resumen');
