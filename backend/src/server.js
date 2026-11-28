@@ -181,13 +181,24 @@ app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
 app.get('/api/songs/:id',auth,asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('-audioKey').populate('generoId','nombre');
   if(!song)fail('Canción no disponible.',404);
-  res.json({song});
+  res.json({song,qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))});
 }));
 app.get('/api/songs/:id/playback',auth,asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('+audioKey');
   if(!song)fail('Canción no disponible.',404);
   const url=await crearEnlaceTemporal(song.audioKey);
   res.set('Cache-Control','no-store').json({url,expiresIn:300});
+}));
+// QR de canciones realmente publicadas: el PNG no requiere servicio de terceros.
+app.get('/api/songs/:id/qr.png',asyncRoute(async(req,res)=>{
+  const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('_id').lean();
+  if(!song)fail('Canción no disponible.',404);
+  const appUrl=String(process.env.PUBLIC_APP_URL||'').trim();
+  if(!/^https?:\/\//i.test(appUrl))fail('Configura PUBLIC_APP_URL para compartir el QR.',503);
+  const target=new URL(`/song/${encodeURIComponent(String(song._id))}`,appUrl.replace(/\/$/,'')+'/');
+  const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
+    color:{dark:'#043B34',light:'#FFFFFF'}});
+  res.type('png').set('Cache-Control','public, max-age=3600').send(png);
 }));
 app.post('/api/songs/:id/played',auth,asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'});
