@@ -1,12 +1,12 @@
 import React,{useState} from 'react';
 import {View,Text,TextInput,TouchableOpacity,StyleSheet} from 'react-native';
-import {useRouter} from 'expo-router';
+import {useRouter,Redirect} from 'expo-router';
 import {useSession} from '../src/session';
 import {MusicScreen,Panel,ActionButton} from '../src/ui';
 import {colors as c} from '../src/theme';
 export default function Login(){
  const [registering,setRegistering]=useState(false),[nombre,setNombre]=useState(''),[correo,setCorreo]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const {signIn,register}=useSession();const router=useRouter();
+ const {signIn,register,token,user,ready}=useSession();const router=useRouter();
  async function submit(){
   if(busy)return;
   setError('');
@@ -16,13 +16,16 @@ export default function Login(){
   }
   setBusy(true);
   try{
-    if(registering)await register(nombre.trim(),correo.trim(),password);
-    else await signIn(correo.trim(),password);
-    router.replace('/(tabs)');
+    const account=registering
+      ? await register(nombre.trim(),correo.trim(),password)
+      : await signIn(correo.trim(),password);
+    const staff=['empleado','administrador','superadmin'].includes(account?.rol);
+    router.replace(staff?'/admin':'/(tabs)');
   }catch(e){
     setError(e?.message||'No se pudo iniciar sesión. Inténtalo nuevamente.');
   }finally{setBusy(false);}
  }
+ if(ready&&token&&user)return <Redirect href={['empleado','administrador','superadmin'].includes(user.rol)?'/admin':'/(tabs)'}/>;
  return <MusicScreen innerMaxWidth={500} contentContainerStyle={{justifyContent:'center',paddingTop:45,paddingBottom:55}}>
   <View style={styles.brandWrap}><View style={styles.emblem}><Text style={styles.note}>♫</Text></View><Text style={styles.brand}>Music<Text style={{color:c.aqua}}>Alg</Text></Text><Text style={styles.subtitle}>Tu música, tu espacio.</Text></View>
   <Panel style={{padding:23}}><Text style={styles.caption}>{registering?'COMIENZA TU HISTORIA':'TU MÚSICA TE ESPERA'}</Text><Text style={styles.heading}>{registering?'Crea tu cuenta':'Bienvenido de nuevo'}</Text><Text style={styles.description}>{registering?'Escucha, comparte y crea tus canciones.':'Inicia sesión para seguir descubriendo música.'}</Text>
