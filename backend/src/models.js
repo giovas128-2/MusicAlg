@@ -32,6 +32,7 @@ export const Genero = model('Genero', generoSchema, 'generos');
 
 const artistaSchema = new Schema({
   nombreArtistico: { type: String, required: true, trim: true },
+  slug: { type:String, trim:true, unique:true, sparse:true },
   descripcion: String, fotoUrl: String,
   usuarioId: { ...id, ref: 'Usuario' },
   generos: [{ ...id, ref: 'Genero' }],
@@ -76,6 +77,7 @@ const referenciaMusicalSchema = new Schema({
   clave: { type:String, required:true, unique:true, trim:true },
   nombre: { type:String, required:true, trim:true, maxlength:200 },
   artistaNombre: { type:String, required:true, trim:true, maxlength:150 },
+  artistaId: { ...id, ref:'Artista' },
   genero: { type:String, default:'Electrónica' },
   subgenero: { type:String, default:'' },
   album: { type:String, default:'' },

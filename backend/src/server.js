@@ -1,5 +1,8 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
@@ -25,6 +28,22 @@ app.use(helmet());
 const origins = (process.env.CORS_ORIGINS || '').split(',').map(x=>x.trim()).filter(Boolean);
 app.use(cors({ origin(origin,cb){ if(!origin || origins.includes(origin)) return cb(null,true); return cb(new Error('Origen CORS no permitido')); } }));
 app.use(express.json({ limit:'100kb' }));
+ 
+// Fotos compartidas por el usuario SOLO para pruebas locales. La carpeta está fuera de Git.
+const portraitDir=fileURLToPath(new URL('../local-assets/artists/',import.meta.url));
+app.use('/api/artist-photos',express.static(portraitDir,{
+  index:false,maxAge:'1h',
+  setHeaders(res){res.setHeader('Cross-Origin-Resource-Policy','cross-origin');}
+}));
+function artistForClient(record,req){
+  const artist=record?.toObject?record.toObject():{...record};
+  const slug=artist.slug;
+  if(typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(portraitDir,slug+'.png'))){
+    // req.host keeps localhost for desktop or the LAN IPv4 used by physical Android.
+    artist.fotoUrl=`${req.protocol}://${req.get('host')}/api/artist-photos/${slug}.png`;
+  }
+  return artist;
+}
 app.use('/api/auth', rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false}));
 const asyncRoute = f => (req,res,next) => Promise.resolve(f(req,res,next)).catch(next);
 const fail = (message,status=400) => { const err=new Error(message);err.status=status;throw err; };
@@ -92,18 +111,19 @@ app.get('/api/auth/me',auth,asyncRoute(async(req,res)=>res.json({user:await publ
 app.get('/api/genres',asyncRoute(async(_req,res)=>res.json(await Genero.find({activo:true}).sort({nombre:1}).lean())));
 // Listener discovery uses MusicAlg's own authorized catalog.
 // No external streaming provider or placeholder data is injected.
-app.get('/api/artists',auth,asyncRoute(async(_req,res)=>{
-  const artists=await Artista.find({estado:'activo'}).select('nombreArtistico descripcion fotoUrl generos').sort({nombreArtistico:1}).limit(100).lean();
-  res.json(artists);
+app.get('/api/artists',auth,asyncRoute(async(req,res)=>{
+  const artists=await Artista.find({estado:'activo'}).select('nombreArtistico descripcion fotoUrl slug generos').sort({nombreArtistico:1}).limit(100).lean();
+  res.json(artists.map(a=>artistForClient(a,req)));
 }));
 app.get('/api/artists/:id',auth,asyncRoute(async(req,res)=>{
   const artist=await Artista.findOne({_id:asId(req.params.id),estado:'activo'}).lean();
   if(!artist)fail('Artista no encontrado.',404);
-  const [albums,songs]=await Promise.all([
+  const [albums,songs,references]=await Promise.all([
     Album.find({artistaId:artist._id}).sort({fechaLanzamiento:-1}).select('nombre portadaUrl descripcion fechaLanzamiento').lean(),
-    Cancion.find({artistaId:artist._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).limit(50).lean()
+    Cancion.find({artistaId:artist._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).limit(50).lean(),
+    ReferenciaMusical.find({artistaId:artist._id}).select('clave nombre artistaNombre genero estadoAudio').sort({nombre:1}).limit(100).lean()
   ]);
-  res.json({artist,albums,songs});
+  res.json({artist:artistForClient(artist,req),albums,songs,references});
 }));
 app.get('/api/albums',auth,asyncRoute(async(_req,res)=>{
   const albums=await Album.find().sort({fechaLanzamiento:-1,createdAt:-1}).populate('artistaId','nombreArtistico').limit(100).lean();
@@ -140,17 +160,23 @@ app.patch('/api/me/notifications/:id/read',auth,asyncRoute(async(req,res)=>{
   res.json({ok:true});
 }));
 // Catálogo manual de referencia: los registros NO son reproducibles sin licencia.
-app.get('/api/referencias/electronica',asyncRoute(async(_req,res)=>{
+app.get('/api/referencias/electronica',asyncRoute(async(req,res)=>{
   const entries=await ReferenciaMusical.find({genero:'Electrónica'})
-    .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
-    .sort({artistaNombre:1,nombre:1}).limit(100).lean();
-  res.set('Cache-Control','private, max-age=60').json(entries);
+    .select('clave nombre artistaNombre artistaId genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
+    .sort({artistaNombre:1,nombre:1}).limit(100).populate('artistaId','nombreArtistico slug fotoUrl').lean();
+  res.set('Cache-Control','private, max-age=60').json(entries.map(entry=>({
+    ...entry,artistaId:entry.artistaId?artistForClient(entry.artistaId,req):null
+  })));
 }));
 app.get('/api/referencias/electronica/:clave',asyncRoute(async(req,res)=>{
   const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)})
-    .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo').lean();
+    .select('clave nombre artistaNombre artistaId genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
+    .populate('artistaId','nombreArtistico slug fotoUrl').lean();
   if(!item)fail('Ficha de referencia no encontrada.',404);
-  res.json({referencia:item,qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))});
+  res.json({
+    referencia:{...item,artistaId:item.artistaId?artistForClient(item.artistaId,req):null},
+    qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))
+  });
 }));
 // QR generado localmente, gratis: apunta a una ficha informativa (nunca a audio sin licencia).
 // Requiere una URL pública real de MusicAlg; localhost no sirve para compartir por QR.

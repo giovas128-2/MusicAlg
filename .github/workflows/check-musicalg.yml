@@ -18,6 +18,9 @@ jobs:
       - name: Revisar sintaxis del backend
         working-directory: backend
         run: npm run check
+      - name: Verificar 25 fichas y diez artistas sin duplicados
+        working-directory: backend
+        run: npm run check:electronica
       - name: Verificar QR local
         working-directory: backend
         run: node --input-type=module -e "import QRCode from 'qrcode'; const data=await QRCode.toBuffer('https://musicalg.example/referencia/test'); if(data.length<100)process.exit(1);"
