@@ -1,3 +1,5 @@
+> **Actualización 0.6 — Acceso unificado:** un solo login en Expo Web y Android. Las cuentas musicales entran al catálogo; empleados, administradores y superadministradores entran al panel integrado, limitado por permisos del servidor. Ya no es necesario iniciar Vite en el puerto 5173 para el uso habitual. Consulta `docs/ACCESO_POR_ROL.md`.
+
 > **Actualización 0.4 (Dashboard de estadísticas):** fondo negro grafito, tarjetas negras con borde verde aqua, gráficas de actividad real de MongoDB, distribución por género, objetivos de catálogo, actividad administrativa y accesos rápidos. Requiere reemplazar el archivo `backend/src/server.js` además de `admin/src/` porque se amplió la respuesta de `/api/admin/stats`. Ver `docs/CAMBIOS_0.4.md`.
 
 > **Actualización 0.3 (diseño aqua y negro):** rediseño visual de todas las pantallas del administrador y la app móvil. Usa la rosa negra que compartiste como fondo. Consulta `docs/CAMBIOS_0.3.md` para actualizar una instalación existente sin perder `.env`.
@@ -48,28 +50,25 @@ Comprueba desde el navegador `http://localhost:4000/api/health` y verifica que r
 
 Si no tienes configurado B2, las pantallas de datos funcionan, pero cualquier carga o reproducción real de audio responderá con un error explícito.
 
-## 2. Panel administrativo web
+## 2. Un solo acceso: MusicAlg Web y Android
 
-En otra terminal PowerShell:
+El formulario de inicio de sesión se encuentra en la aplicación Expo. La API valida la contraseña y devuelve el rol y permisos de la cuenta:
 
-```powershell
-cd admin
-Copy-Item .env.example .env
-npm install
-npm run dev
+- `usuario`: catálogo, Biblioteca, Perfil y Mis canciones.
+- `empleado` o `administrador`: panel administrativo con las secciones autorizadas.
+- `superadmin`: panel administrativo completo, incluida la gestión de empleados.
+
+La nueva interfaz administrativa funciona dentro de Expo Web y Android, con Dashboard, canciones, géneros, usuarios, empleados y solicitudes. Ya no necesitas abrir `http://localhost:5173`: sólo iniciar el **backend** (4000) y la **app Expo** (normalmente 8081; puede ser 8082).
+
+En `backend/.env` configura los orígenes usados realmente por el navegador, por ejemplo:
+
+```dotenv
+CORS_ORIGINS=http://localhost:8081,http://localhost:8082
 ```
 
-Abre la URL que Vite muestre (habitualmente `http://localhost:5173`). Entra con las credenciales del superadmin creado en el seed. Puedes:
+Conserva otros orígenes si los utilizas. Guarda y reinicia el backend después de modificarlo. La carpeta `admin/` con el panel Vite anterior se conserva opcionalmente como respaldo; si deseas ejecutarla deberás autorizar también `http://localhost:5173`.
 
-- Consultar estadísticas.
-- Ver canciones y su estado.
-- Revisar las canciones subidas por usuarios (los administradores **no** pueden cargar música directamente).
-- Desactivar una canción (eliminación lógica).
-- Revisar solicitudes de los creadores.
-- Crear y editar géneros, y dar de alta empleados con permisos (superadmin).
-- Bloquear y desbloquear cuentas de usuarios.
-
-## 3. App Android
+## 3. App Expo (Web y Android)
 
 En otra terminal:
 
@@ -77,10 +76,10 @@ En otra terminal:
 cd mobile
 Copy-Item .env.example .env
 npm install
-npx expo install expo-document-picker
+npx expo install react-native-web react-dom @expo/metro-runtime expo-asset
 npx expo install --fix
 npx expo-doctor
-npx expo start
+npx expo start -c
 ```
 
 **API desde Android:**
@@ -99,7 +98,7 @@ Desde la app puedes registrarte, iniciar sesión, explorar géneros, buscar canc
 - **empleado / administrador**: sus permisos se consultan en la colección `empleados`; no son automáticos por el nombre del rol.
 - **superadmin**: tiene permisos totales. Se crea exclusivamente mediante `npm run seed` con credenciales propias y sólo si no existe.
 
-Permisos definidos: `songs:create`, `songs:edit`, `songs:delete`, `songs:review`, `genres:manage`, `employees:manage`, `stats:view`. El backend verifica todos los permisos.
+Permisos administrativos definidos: `songs:delete`, `songs:review`, `genres:manage`, `employees:manage`, `users:manage`, `stats:view`. El backend verifica cada permiso. La publicación de canciones propias pertenece exclusivamente a cuentas `usuario`.
 
 Nadie puede registrarse como admin desde el formulario público. Las canciones **no se borran físicamente**: `DELETE /api/admin/songs/:id` las cambia a `desactivada`.
 
@@ -123,7 +122,7 @@ El objetivo editorial es **25 canciones con derechos por género = 225 iniciales
 
 - Las contraseñas se guardan mediante hash bcrypt.
 - JWT firmado y expiración de 12 horas.
-- Tokens móviles en Expo SecureStore; tokens del panel en `sessionStorage` para el prototipo.
+- Tokens nativos en Expo SecureStore; sesión web de desarrollo en `sessionStorage` (para producción pública se recomiendan cookies HttpOnly + HTTPS).
 - Credenciales solo en `.env`, ignorados por Git.
 - Bucket B2 **privado**, audios accesibles por URL temporal de 5 minutos.
 - El upload verifica MIME y tamaño a nivel básico; antes de producción deben añadirse análisis/validación del contenido real, límites por usuario y limpieza de archivos huérfanos.

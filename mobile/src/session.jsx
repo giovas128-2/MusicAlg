@@ -58,12 +58,14 @@ export function SessionProvider({children}){
     await storeToken(data.token);
     setToken(data.token);
     setUser(data.user);
+    return data.user;
   }
   async function register(nombre,correo,password){
     const data=await request('/auth/register',{method:'POST',body:{nombre,correo,password}});
     await storeToken(data.token);
     setToken(data.token);
     setUser(data.user);
+    return data.user;
   }
   async function signOut(){
     await removeToken();

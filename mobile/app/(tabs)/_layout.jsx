@@ -1,9 +1,10 @@
 import React from 'react';
-import {Tabs,router,usePathname} from 'expo-router';
+import {Tabs,router,usePathname,Redirect} from 'expo-router';
 import {View,Text,TouchableOpacity,StyleSheet,Platform,useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useMusicPlayer} from '../../src/player';
 import {useSession} from '../../src/session';
+import {isStaffRole} from '../../src/access';
 import {colors as c} from '../../src/theme';
 
 const nav=[
@@ -58,9 +59,14 @@ function MiniPlayer({bottom,desktop}){
 
 export default function TabLayout(){
   const {width}=useWindowDimensions();
+  const {token,user,ready}=useSession();
   const insets=useSafeAreaInsets();
   const desktop=Platform.OS==='web'&&width>=1000;
   const tabHeight=62+insets.bottom;
+  if(!ready)return <View style={[styles.root,{justifyContent:'center',alignItems:'center'}]}><Text style={{color:c.muted}}>Cargando sesión…</Text></View>;
+  if(!token||!user)return <Redirect href="/login"/>;
+  if(isStaffRole(user.rol))return <Redirect href="/admin"/>;
+  if(user.rol!=='usuario')return <Redirect href="/login"/>;
   return <View style={[styles.root,desktop&&styles.desktopRoot]}>
     {desktop&&<DesktopSidebar/>}
     <Tabs screenOptions={{
