@@ -8,7 +8,7 @@ export default function Login(){
  const [registering,setRegistering]=useState(false),[nombre,setNombre]=useState(''),[correo,setCorreo]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false);
  const {signIn,register}=useSession();const router=useRouter();
  async function submit(){setBusy(true);try{if(registering)await register(nombre,correo,password);else await signIn(correo,password);router.replace('/(tabs)');}catch(e){Alert.alert('MusicAlg',e.message);}finally{setBusy(false);}}
- return <MusicScreen contentContainerStyle={{justifyContent:'center',paddingTop:85}}>
+ return <MusicScreen innerMaxWidth={500} contentContainerStyle={{justifyContent:'center',paddingTop:45,paddingBottom:55}}>
   <View style={styles.brandWrap}><View style={styles.emblem}><Text style={styles.note}>♫</Text></View><Text style={styles.brand}>Music<Text style={{color:c.aqua}}>Alg</Text></Text><Text style={styles.subtitle}>Tu música, tu espacio.</Text></View>
   <Panel style={{padding:23}}><Text style={styles.caption}>{registering?'COMIENZA TU HISTORIA':'TU MÚSICA TE ESPERA'}</Text><Text style={styles.heading}>{registering?'Crea tu cuenta':'Bienvenido de nuevo'}</Text><Text style={styles.description}>{registering?'Escucha, comparte y crea tus canciones.':'Inicia sesión para seguir descubriendo música.'}</Text>
    {registering&&<View style={styles.field}><Text style={styles.label}>Nombre completo</Text><TextInput placeholder="Tu nombre" placeholderTextColor={c.muted} style={styles.input} value={nombre} onChangeText={setNombre} autoComplete="name"/></View>}
