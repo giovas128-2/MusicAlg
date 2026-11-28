@@ -25,9 +25,9 @@ El registro incluye la clave única, nombres, género, estados de autorización 
 
 ## Forma más sencilla: desde el panel de administrador
 
-Una vez actualizada la aplicación, inicia sesión como **superadministrador** y abre **Electrónica** en el menú lateral. Pulsa **Cargar 10 referencias iniciales** y confirma. Esto usa un endpoint protegido de MusicAlg y solo escribe fichas informativas, no audio ni portadas.
+Una vez actualizada la aplicación, inicia sesión como **superadministrador** y abre **Canciones** en el menú lateral. Pulsa **Cargar 10 fichas iniciales** y confirma. Esto usa un endpoint protegido de MusicAlg y solo escribe fichas informativas, no audio ni portadas.
 
-La lista se actualizará automáticamente y el Dashboard mostrará el contador **Referencias de electrónica** separado del contador de **Canciones publicadas**. Es normal que el segundo siga en cero hasta aprobar un audio propio/autorizado.
+El administrador lista esas referencias dentro de **Canciones**, junto a las grabaciones reales, con etiqueta **sin audio**. En **Dashboard > Catálogo por género**, Electrónica muestra el total y el desglose: por ejemplo **10 en total = 0 con audio + 10 fichas informativas**. La métrica **Canciones publicadas** permanece en 0 hasta aprobar grabaciones autorizadas.
 
 Si lo prefieres, también puedes cargar las fichas desde la terminal con el comando siguiente.
 
@@ -46,7 +46,7 @@ El comando crea los registros nuevos en la colección `referenciasMusicales`. Se
 - `GET /api/referencias/electronica`
 - `GET /api/referencias/electronica/:clave`
 
-La interfaz está en **Explorar > Clásicos de electrónica**, y cada ficha tiene su propia pantalla.
+En el usuario se encuentran en **Buscar/Explorar > Electrónica**, dentro de los resultados del género (no en un acceso separado). La búsqueda por título o artista también encuentra las fichas. Al pulsarlas se abre el detalle informativo, sin botón de reproducción. El código QR se muestra cuando hay una URL pública de MusicAlg configurada.
 
 ## QR sin suscripciones
 
