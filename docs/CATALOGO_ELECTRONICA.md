@@ -48,7 +48,9 @@ El backend usa el paquete npm `qrcode` instalado localmente, sin servicio de pag
 PUBLIC_APP_URL=https://tu-dominio-de-musicalg.com
 ```
 
-La ruta `GET /api/referencias/electronica/:clave/qr.png` produce un PNG con un enlace a la ficha informativa `/referencia/:clave`. **No se activa hasta que exista una URL real válida**. No pongas `localhost` para compartir QR con otros dispositivos; usa un dominio publicado o una IP LAN para pruebas dentro de la misma red.
+La ruta `GET /api/referencias/electronica/:clave/qr.png` produce un PNG con un enlace a la ficha informativa `/referencia/:clave`. **No se activa hasta que exista una URL real válida**.
+
+Para las **canciones propias ya publicadas**, `GET /api/songs/:id/qr.png` crea otro PNG que abre `/song/:id`. Este código aparece en la ficha de canción. No contiene el archivo de audio ni evita el inicio de sesión. No pongas `localhost` para compartir QR con otros dispositivos; usa un dominio publicado o una IP LAN para pruebas dentro de la misma red.
 
 ## Almacenamiento sin cargo inicial
 
@@ -71,6 +73,6 @@ La alternativa inmediata es seguir usando las canciones **originales y autorizad
 
 1. Completar álbum, año y subgénero con datos contrastados.
 2. Permitir portada WebP/JPEG con licencia documentada y validaciones de archivos, usando el mismo almacenamiento privado.
-3. Generar QR para pistas realmente publicadas, enlazando a una página de detalle accesible públicamente.
+3. Mejorar la ficha pública de las canciones compartidas por QR y la experiencia para visitantes sin sesión.
 4. Agregar adjuntos de licencia para audios de terceros solo si el proyecto consigue los derechos correspondientes.
 5. Monitorear almacenamiento, operaciones y descarga para evitar cargos inesperados.
