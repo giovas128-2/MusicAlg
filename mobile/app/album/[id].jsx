@@ -7,11 +7,13 @@ import {useMusicPlayer} from '../../src/player';
 import {MusicScreen} from '../../src/ui';
 import {Cover,Section,SongLine,EmptyPanel,ErrorText,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import {useLocalAudio} from '../../src/local-audio';
+import ReferencePlay from '../../src/reference-play';
 
 const typeName={album:'Álbum',ep:'EP',sencillo:'Sencillo'};
 export default function AlbumDetail(){
  const {id}=useLocalSearchParams(),{token,ready}=useSession();
- const {playSong}=useMusicPlayer(),{width}=useWindowDimensions();
+ const {playSong}=useMusicPlayer(),{width}=useWindowDimensions(),local=useLocalAudio();
  const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{
    if(!token||typeof id!=='string')return;
@@ -24,6 +26,7 @@ export default function AlbumDetail(){
  },[id,token]);
  if(ready&&!token)return <Redirect href="/login"/>;
  const album=record?.album,songs=record?.songs||[],references=record?.references||[];
+ const localTracks=references.filter(x=>local.hasFile(x.clave));
  async function play(){
    if(!songs.length)return;
    try{await playSong(songs[0],songs);router.push('/player')}
@@ -50,15 +53,22 @@ export default function AlbumDetail(){
          <Text style={styles.meta}>{album.anio||''}{album.anio?' · ':''}{releaseType} · {songs.length+references.length} {songs.length+references.length===1?'canción':'canciones'} del catálogo</Text>
          {!!album.portadaConceptual&&<Text style={styles.coverNote}>✦ Portada conceptual de MusicAlg · No es la carátula oficial</Text>}
          {!!album.descripcion&&album.origen!=='referencia'&&<Text style={styles.description}>{album.descripcion}</Text>}
+         {!!localTracks.length&&<TouchableOpacity accessibilityRole="button"
+           onPress={()=>local.playTrack(localTracks[0],references)} style={styles.play}>
+           <Text style={styles.playLabel}>▶  Reproducir {releaseType.toLowerCase()} · MP3 locales</Text>
+         </TouchableOpacity>}
          {!!songs.length&&<TouchableOpacity accessibilityRole="button" onPress={play} style={styles.play}>
            <Text style={styles.playLabel}>▶  Reproducir {releaseType.toLowerCase()}</Text>
          </TouchableOpacity>}
-         {!songs.length&&<View style={styles.noAudio}><Text style={styles.noAudioText}>♫  Ficha musical sin audio disponible</Text></View>}
+         {!songs.length&&!localTracks.length&&<View style={styles.noAudio}>
+           <Text style={styles.noAudioText}>♫  Selecciona la carpeta demo-audio en Explorar para escuchar estos temas en tu laptop.</Text>
+         </View>}
        </View>
      </View>
      {!!references.length&&<Section title="Canciones de este lanzamiento"
-       subtitle="Estas grabaciones se presentan como información. Todavía no se pueden reproducir.">
-       {references.map((item,i)=><TouchableOpacity key={item.clave} accessibilityRole="button"
+       subtitle="Escucha los MP3 de tu laptop con ▶. Las grabaciones comerciales no se publican.">
+       {references.map((item,i)=><View key={item.clave} style={styles.referenceEntry}>
+         <TouchableOpacity accessibilityRole="button"
           accessibilityLabel={`Abrir información sobre ${item.nombre}`}
           onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
           style={styles.referenceRow}>
@@ -67,10 +77,12 @@ export default function AlbumDetail(){
           <View style={{flex:1,minWidth:0}}>
             <Text style={styles.trackTitle} numberOfLines={1}>{item.nombre}</Text>
             <Text style={styles.trackArtist} numberOfLines={1}>{item.artistaNombre}</Text>
-            <Text style={styles.noAudioLabel}>Ficha informativa · Sin audio</Text>
+            <Text style={styles.noAudioLabel}>{local.hasFile(item.clave)?'♫  MP3 local disponible':'Ficha informativa · Sin archivo conectado'}</Text>
           </View>
           <Text style={styles.arrow}>›</Text>
-       </TouchableOpacity>)}
+       </TouchableOpacity>
+       <ReferencePlay track={item} queue={references} compact/>
+       </View>)}
      </Section>}
      {!!songs.length&&<Section title="Canciones disponibles para escuchar">
        {songs.map((song,i)=><SongLine key={song._id} song={song} queue={songs} index={i} onError={setError}/>)}
@@ -96,7 +108,8 @@ const styles=StyleSheet.create({
  playLabel:{color:'#002D26',fontWeight:'900',fontSize:13},
  noAudio:{borderRadius:12,borderWidth:1,borderColor:'#557251',backgroundColor:'#1C362F',padding:12,marginTop:18},
  noAudioText:{color:'#A5E3C4',fontWeight:'800',fontSize:12},
- referenceRow:{borderBottomWidth:1,borderBottomColor:ink.border,flexDirection:'row',alignItems:'center',gap:13,paddingVertical:11},
+ referenceEntry:{flexDirection:'row',alignItems:'center',gap:11,borderBottomWidth:1,borderBottomColor:ink.border},
+ referenceRow:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:13,paddingVertical:11},
  rowIndex:{width:23,fontSize:12,color:ink.muted,textAlign:'center',fontWeight:'800'},
  trackTitle:{color:c.ink,fontSize:14,fontWeight:'900'},trackArtist:{color:ink.muted,fontSize:12,marginTop:4},
  noAudioLabel:{color:'#A6EAD7',fontSize:10,fontWeight:'800',marginTop:7},
