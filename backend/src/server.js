@@ -9,7 +9,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
-import { Usuario, Empleado, Genero, Cancion, Playlist, Favorito, Historial, Solicitud, Bitacora, QRCancion } from './models.js';
+import { Usuario, Empleado, Genero, Artista, Album, Cancion, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
 import { subirAudio, crearEnlaceTemporal } from './storage.js';
 
 for (const k of ['MONGODB_URI','JWT_SECRET']) {
@@ -88,6 +88,55 @@ app.post('/api/auth/login',asyncRoute(async(req,res)=>{
 }));
 app.get('/api/auth/me',auth,asyncRoute(async(req,res)=>res.json({user:await publicAccount(req.user)})));
 app.get('/api/genres',asyncRoute(async(_req,res)=>res.json(await Genero.find({activo:true}).sort({nombre:1}).lean())));
+// Listener discovery uses MusicAlg's own authorized catalog.
+// No external streaming provider or placeholder data is injected.
+app.get('/api/artists',auth,asyncRoute(async(_req,res)=>{
+  const artists=await Artista.find({estado:'activo'}).select('nombreArtistico descripcion fotoUrl generos').sort({nombreArtistico:1}).limit(100).lean();
+  res.json(artists);
+}));
+app.get('/api/artists/:id',auth,asyncRoute(async(req,res)=>{
+  const artist=await Artista.findOne({_id:asId(req.params.id),estado:'activo'}).lean();
+  if(!artist)fail('Artista no encontrado.',404);
+  const [albums,songs]=await Promise.all([
+    Album.find({artistaId:artist._id}).sort({fechaLanzamiento:-1}).select('nombre portadaUrl descripcion fechaLanzamiento').lean(),
+    Cancion.find({artistaId:artist._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).limit(50).lean()
+  ]);
+  res.json({artist,albums,songs});
+}));
+app.get('/api/albums',auth,asyncRoute(async(_req,res)=>{
+  const albums=await Album.find().sort({fechaLanzamiento:-1,createdAt:-1}).populate('artistaId','nombreArtistico').limit(100).lean();
+  res.json(albums);
+}));
+app.get('/api/albums/:id',auth,asyncRoute(async(req,res)=>{
+  const album=await Album.findById(asId(req.params.id)).populate('artistaId','nombreArtistico fotoUrl').lean();
+  if(!album)fail('Álbum no encontrado.',404);
+  const songs=await Cancion.find({albumId:album._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:1}).lean();
+  res.json({album,songs});
+}));
+app.get('/api/me/recent',auth,asyncRoute(async(req,res)=>{
+  const played=await Historial.find({usuarioId:req.user._id}).sort({createdAt:-1}).limit(80)
+    .populate({path:'cancionId',match:{estado:'publicada'},select:'-audioKey'});
+  const seen=new Set();
+  const songs=[];
+  for(const entry of played){
+    const song=entry.cancionId;
+    if(!song||seen.has(String(song._id)))continue;
+    seen.add(String(song._id));songs.push(presentSong(song));
+    if(songs.length===20)break;
+  }
+  res.json(songs);
+}));
+app.get('/api/me/notifications',auth,asyncRoute(async(req,res)=>{
+  const notifications=await Notificacion.find({usuarioId:req.user._id}).sort({createdAt:-1}).limit(50).lean();
+  res.json(notifications);
+}));
+app.patch('/api/me/notifications/:id/read',auth,asyncRoute(async(req,res)=>{
+  const notification=await Notificacion.findOneAndUpdate(
+    {_id:asId(req.params.id),usuarioId:req.user._id},{$set:{leida:true}},{new:true}
+  );
+  if(!notification)fail('Notificación no encontrada.',404);
+  res.json({ok:true});
+}));
 app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
   const page=Math.max(1,Math.min(1000,Number(req.query.page)||1));
   const limit=Math.max(1,Math.min(50,Number(req.query.limit)||20));
@@ -133,6 +182,12 @@ app.delete('/api/me/favorites/:id',auth,asyncRoute(async(req,res)=>{
   await Favorito.deleteOne({usuarioId:req.user._id,cancionId:asId(req.params.id)});res.json({ok:true});
 }));
 app.get('/api/me/playlists',auth,asyncRoute(async(req,res)=>res.json(await Playlist.find({usuarioId:req.user._id}).lean())));
+app.get('/api/me/playlists/:id',auth,asyncRoute(async(req,res)=>{
+  const playlist=await Playlist.findOne({_id:asId(req.params.id),usuarioId:req.user._id})
+    .populate({path:'canciones',match:{estado:'publicada'},select:'-audioKey'});
+  if(!playlist)fail('Playlist no encontrada.',404);
+  res.json({playlist});
+}));
 app.post('/api/me/playlists',auth,asyncRoute(async(req,res)=>{
   const data=schemaCheck(z.object({nombre:z.string().trim().min(1).max(100),descripcion:z.string().max(500).optional()}),req.body);
   res.status(201).json(await Playlist.create({...data,usuarioId:req.user._id}));
