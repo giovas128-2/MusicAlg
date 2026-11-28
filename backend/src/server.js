@@ -9,7 +9,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
-import { Usuario, Empleado, Genero, Artista, Album, Cancion, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
+import { Usuario, Empleado, Genero, Artista, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
 import { subirAudio, crearEnlaceTemporal } from './storage.js';
 
 for (const k of ['MONGODB_URI','JWT_SECRET']) {
@@ -136,6 +136,19 @@ app.patch('/api/me/notifications/:id/read',auth,asyncRoute(async(req,res)=>{
   );
   if(!notification)fail('Notificación no encontrada.',404);
   res.json({ok:true});
+}));
+// Catálogo manual de referencia: los registros NO son reproducibles sin licencia.
+app.get('/api/referencias/electronica',auth,asyncRoute(async(_req,res)=>{
+  const entries=await ReferenciaMusical.find({genero:'Electrónica'})
+    .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo')
+    .sort({artistaNombre:1,nombre:1}).limit(100).lean();
+  res.set('Cache-Control','private, max-age=60').json(entries);
+}));
+app.get('/api/referencias/electronica/:clave',auth,asyncRoute(async(req,res)=>{
+  const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)})
+    .select('clave nombre artistaNombre genero subgenero album anio portadaUrl estadoPortada estadoAudio qrCodigo').lean();
+  if(!item)fail('Ficha de referencia no encontrada.',404);
+  res.json({referencia:item});
 }));
 app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
   const page=Math.max(1,Math.min(1000,Number(req.query.page)||1));
