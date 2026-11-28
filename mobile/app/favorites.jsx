@@ -18,7 +18,7 @@ export default function Favorites(){
    <PageTitle eyebrow="TU COLECCIÓN" title="Mis favoritos" subtitle="Todas las canciones que has guardado con el corazón."/>
    <ErrorText message={error}/>{loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:18}}/>}
    <Section title={`${songs.length} canciones favoritas`}>
-     {songs.map((s,i)=><SongLine key={s._id} song={s} index={i} onError={setError}/>)}
+     {songs.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={songs} onError={setError}/>)}
      {!loading&&!songs.length&&<EmptyPanel icon="♡" title="Tus favoritos están esperando" description="Abre una canción y pulsa el corazón para guardarla aquí."
        button="Explorar canciones" onPress={()=>router.push('/(tabs)/search')}/>}
    </Section>
