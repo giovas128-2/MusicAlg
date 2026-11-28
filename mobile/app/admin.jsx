@@ -10,6 +10,7 @@ import {colors as c} from '../src/theme';
 const sections=[
   {id:'resumen',label:'Dashboard',icon:'▦',permission:'stats:view'},
   {id:'canciones',label:'Canciones',icon:'♫',permission:'songs:delete'},
+  {id:'referencias',label:'Electrónica',icon:'♬',permission:'stats:view'},
   {id:'generos',label:'Géneros',icon:'◈',permission:'genres:manage'},
   {id:'usuarios',label:'Usuarios',icon:'♙',permission:'users:manage'},
   {id:'empleados',label:'Empleados',icon:'▤',permission:'employees:manage'},
@@ -106,7 +107,7 @@ export default function Admin(){
   },[ready,staffRole,user?.rol,user?.permisos?.join(','),view]);
 
   const routes={
-    resumen:'/admin/stats',canciones:'/admin/songs',generos:'/admin/genres',
+    resumen:'/admin/stats',canciones:'/admin/songs',referencias:'/admin/references',generos:'/admin/genres',
     usuarios:'/admin/users',empleados:'/admin/employees',solicitudes:'/admin/submissions'
   };
   useEffect(()=>{
@@ -137,6 +138,14 @@ export default function Admin(){
   function navigate(next){setView(next);setError('');setNotice('');setFilter('');setEditGenre(null);setEditEmployee(null);}
   const items=Array.isArray(data)?data.filter(row=>JSON.stringify(row).toLocaleLowerCase('es').includes(filter.toLocaleLowerCase('es'))):[];
   async function logout(){await signOut();router.replace('/login');}
+  async function loadStarterReferences(){
+    if(user?.rol!=='superadmin')return setError('Esta acción requiere ser superadministrador.');
+    await run(
+      ()=>request('/admin/references/seed',{token,method:'POST'}),
+      'Catálogo inicial registrado. Las fichas son informativas y no incluyen audios ni portadas comerciales.',
+      '¿Registrar las diez fichas iniciales de electrónica? No se cargará ningún archivo de audio ni portada. La acción se puede repetir sin duplicar.'
+    );
+  }
   async function createGenre(){
     if(!genreName.trim())return setError('Escribe el nombre del género.');
     const ok=await run(()=>request('/admin/genres',{token,method:'POST',body:{nombre:genreName.trim()}}),'Género creado.');
@@ -199,6 +208,13 @@ export default function Admin(){
           <Text style={styles.metricLabel}>{m.label}</Text>
         </Box>)}
       </View>
+      <Box style={styles.referenceSummary}>
+        <View style={styles.referenceText}>
+          <Text style={styles.sectionTitle}>♫  Referencias de electrónica: {fmt(data.referencias)}</Text>
+          <Text style={styles.description}>Fichas de temas famosos para consulta. No cuentan como canciones publicadas porque aún no tienen audio autorizado.</Text>
+        </View>
+        <Press compact secondary onPress={()=>navigate('referencias')}>Ver catálogo →</Press>
+      </Box>
       <View style={[styles.columns,desktop&&{flexDirection:'row'}]}>
         <Box style={styles.column}>
           <Text style={styles.sectionTitle}>Actividad musical</Text>
@@ -232,6 +248,29 @@ export default function Admin(){
         {!data.actividad?.length&&<NoData>No hay acciones registradas.</NoData>}
       </Box>
     </>;
+    if(view==='referencias')return <Box>
+      <Text style={styles.sectionTitle}>Catálogo informativo de electrónica</Text>
+      <Text style={styles.description}>Aquí aparecen las referencias musicales que preparaste. No son canciones reproducibles: solo llevan nombre, artista y código QR informativo. Para publicar audio o portadas se requieren permisos.</Text>
+      <View style={styles.referencesInfo}>
+        <Text style={styles.referencesCount}>{fmt(items.length)}</Text>
+        <View style={{flex:1,minWidth:0}}>
+          <Text style={styles.itemTitle}>Fichas registradas en MongoDB</Text>
+          <Text style={styles.itemDescription}>Colección: referenciasMusicales · Independiente de canciones publicadas</Text>
+        </View>
+      </View>
+      {user.rol==='superadmin'&&<View style={styles.referenceActions}>
+        <Press onPress={loadStarterReferences} disabled={busy} compact>＋ Cargar 10 referencias iniciales</Press>
+        <Text style={styles.muted}>Carga segura: conserva las fichas existentes, no duplica registros y no descarga música.</Text>
+      </View>}
+      {items.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
+        description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
+        <View style={styles.referenceDetails}>
+          <Status value={r.estadoAudio==='autorizado'?'autorizado':'sin audio'}/>
+          <Text style={styles.muted}>QR: {r.qrCodigo||'Pendiente'}</Text>
+        </View>
+      </Item>)}
+      {!items.length&&<NoData>El catálogo informativo todavía está vacío. {user.rol==='superadmin'?'Pulsa «Cargar 10 referencias iniciales» para registrarlas.':'El superadministrador puede cargar el catálogo inicial.'}</NoData>}
+    </Box>;
     if(view==='canciones')return <Box>
       <Text style={styles.sectionTitle}>Catálogo y moderación</Text>
       <Text style={styles.description}>Consulta canciones y desactiva publicaciones cuando sea necesario.</Text>
@@ -381,7 +420,7 @@ export default function Admin(){
           </View>
           {!!error&&<View style={styles.error}><Text style={styles.errorText}>{error}</Text></View>}
           {!!notice&&<View style={styles.notice}><Text style={styles.noticeText}>{notice}</Text></View>}
-          {['canciones','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
+          {['canciones','referencias','generos','usuarios','empleados','solicitudes'].includes(view)&&<TextInput
             placeholder="Buscar en esta sección…" placeholderTextColor={c.muted}
             accessibilityLabel="Buscar registros" value={filter} onChangeText={setFilter} style={styles.search}/>}
           {content()}
@@ -429,6 +468,12 @@ const styles=StyleSheet.create({
   metricIcon:{color:c.aqua,fontSize:24},
   metricValue:{fontSize:34,color:c.ink,fontWeight:'900',letterSpacing:-1},
   metricLabel:{fontSize:12,color:c.muted,fontWeight:'700'},
+  referenceSummary:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:14,flexWrap:'wrap',marginTop:14},
+  referenceText:{flex:1,minWidth:240},
+  referencesInfo:{borderRadius:15,backgroundColor:'#12352F',padding:15,flexDirection:'row',alignItems:'center',gap:15,marginBottom:16},
+  referencesCount:{fontSize:31,color:c.aqua,fontWeight:'900'},
+  referenceActions:{marginBottom:15,gap:12,alignItems:'flex-start'},
+  referenceDetails:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10},
   columns:{gap:16},column:{flex:1,minWidth:0},
   barChart:{height:192,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-around',gap:8,marginVertical:8},
   barColumn:{flex:1,alignItems:'center',justifyContent:'flex-end',height:'100%'},
