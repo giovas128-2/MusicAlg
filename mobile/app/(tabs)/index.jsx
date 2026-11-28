@@ -36,7 +36,7 @@ export default function Home(){
  useFocusEffect(load);
  const top=songs[0];
  const trending=[...songs].sort((a,b)=>(b.reproducciones||0)-(a.reproducciones||0)).slice(0,6);
- async function featurePlay(){if(!top)return router.push('/(tabs)/search');try{await playSong(top);router.push('/player');}catch(e){setError(e.message);}}
+ async function featurePlay(){if(!top)return router.push('/(tabs)/search');try{await playSong(top,songs);router.push('/player');}catch(e){setError(e.message);}}
  const name=user?.nombre?.trim()?.split(' ')[0]||'melómano';
  return <MusicScreen innerMaxWidth={1220}>
    <View style={styles.topBar}><Text style={styles.logo}>♫  Music<Text style={{color:c.aqua}}>Alg</Text></Text>
@@ -76,7 +76,7 @@ export default function Home(){
    <Section title="Nuevos lanzamientos" subtitle="Canciones publicadas en MusicAlg" onMore={()=>router.push('/(tabs)/search')}>
      {songs.length?<View style={[wide&&styles.twoCol]}>
        <View style={{flex:1,minWidth:0}}>{songs.slice(0,wide?4:6).map((song,i)=>
-         <SongLine key={song._id} song={song} index={i} onError={setError}/>)}</View>
+         <SongLine key={song._id} song={song} index={i} queue={songs} onError={setError}/>)}</View>
        {wide&&<View style={{flex:1,minWidth:0}}>{songs.slice(4,8).map((song,i)=>
          <SongLine key={song._id} song={song} index={i+4} onError={setError}/>)}</View>}
      </View>:!loading&&<EmptyPanel title="Aún no hay canciones publicadas" description="Cuando los creadores compartan su música y sea aprobada, la encontrarás aquí." button="Explorar géneros" onPress={()=>router.push('/(tabs)/search')}/>}
@@ -87,7 +87,7 @@ export default function Home(){
    </Section>}
    {!!trending.length&&<Section title="Lo más escuchado" subtitle="Clasificación según reproducciones reales">
      <View style={[wide&&styles.twoCol]}>{trending.slice(0,wide?3:6).map((song,i)=>
-       <View key={song._id} style={{flex:1,minWidth:0}}><SongLine song={song} index={i} onError={setError}/></View>)}
+       <View key={song._id} style={{flex:1,minWidth:0}}><SongLine song={song} index={i} queue={songs} onError={setError}/></View>)}
      </View>
    </Section>}
    {!!playlists.length&&<Section title="Tus playlists" onMore={()=>router.push('/(tabs)/library')}>
