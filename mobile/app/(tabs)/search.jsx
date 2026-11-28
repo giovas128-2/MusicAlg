@@ -69,7 +69,7 @@ export default function Search(){
     {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
     {showSongs&&<Section title={term||selected?'Resultados en canciones':'Canciones disponibles'} subtitle={!loading?`${songs.length} canciones en el catálogo`:undefined}>
       {songs.length?<View style={wide?styles.columns:undefined}>
-        <View style={styles.column}>{songs.slice(0,wide?Math.ceil(songs.length/2):songs.length).map((s,i)=><SongLine song={s} key={s._id} index={i} onError={setError}/>)}</View>
+        <View style={styles.column}>{songs.slice(0,wide?Math.ceil(songs.length/2):songs.length).map((s,i)=><SongLine song={s} key={s._id} index={i} queue={songs} onError={setError}/>)}</View>
         {wide&&<View style={styles.column}>{songs.slice(Math.ceil(songs.length/2)).map((s,i)=><SongLine song={s} key={s._id} index={i+10} onError={setError}/>)}</View>}
       </View>:!loading&&<EmptyPanel icon="⌕" title="No encontramos canciones" description="Prueba otro nombre, género o vuelve más adelante para descubrir nuevos lanzamientos."/>}
     </Section>}
