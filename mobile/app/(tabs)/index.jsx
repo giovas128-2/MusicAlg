@@ -7,6 +7,8 @@ import {useMusicPlayer} from '../../src/player';
 import {MusicScreen} from '../../src/ui';
 import {Cover,PageTitle,Section,SongLine,GenreTile,AlbumTile,PlaylistTile,EmptyPanel,ErrorText,HorizontalRail,Grid,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import {useLocalAudio} from '../../src/local-audio';
+import ReferencePlay from '../../src/reference-play';
 
 const rose=require('../../assets/rose.jpg');
 
@@ -14,7 +16,7 @@ export default function Home(){
  const {token,user}=useSession();
  const {width}=useWindowDimensions();
  const wide=width>=1000;
- const {playSong}=useMusicPlayer();
+ const {playSong}=useMusicPlayer(),local=useLocalAudio();
  const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]),[recent,setRecent]=useState([]),[playlists,setPlaylists]=useState([]),[albums,setAlbums]=useState([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState('');
  const load=useCallback(()=>{
@@ -65,6 +67,39 @@ export default function Home(){
        </TouchableOpacity>
      )}
    </View>
+   {!!local.count&&<Section title="Escucha tu electrónica" subtitle={`${local.count} MP3 seleccionados de tu laptop · Reproduce y sigue navegando`}
+     onMore={()=>router.push('/(tabs)/search')}>
+     <View style={wide&&styles.twoCol}>
+       <View style={{flex:1,minWidth:0}}>
+         {local.catalog.filter(item=>local.hasFile(item.clave)).slice(0,wide?3:6).map((item,i)=>
+           <View key={item.clave} style={styles.localSong}>
+             <TouchableOpacity accessibilityRole="button" style={styles.localInfo}
+               onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}>
+               <Cover uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl} size={51} index={i}/>
+               <View style={{flex:1,minWidth:0}}>
+                 <Text style={styles.localTitle} numberOfLines={1}>{item.nombre}</Text>
+                 <Text style={styles.localArtist} numberOfLines={1}>{item.artistaNombre}</Text>
+               </View>
+             </TouchableOpacity>
+             <ReferencePlay track={item} queue={local.catalog} compact/>
+           </View>)}
+       </View>
+       {wide&&<View style={{flex:1,minWidth:0}}>
+         {local.catalog.filter(item=>local.hasFile(item.clave)).slice(3,6).map((item,i)=>
+           <View key={item.clave} style={styles.localSong}>
+             <TouchableOpacity accessibilityRole="button" style={styles.localInfo}
+               onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}>
+               <Cover uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl} size={51} index={i+3}/>
+               <View style={{flex:1,minWidth:0}}>
+                 <Text style={styles.localTitle} numberOfLines={1}>{item.nombre}</Text>
+                 <Text style={styles.localArtist} numberOfLines={1}>{item.artistaNombre}</Text>
+               </View>
+             </TouchableOpacity>
+             <ReferencePlay track={item} queue={local.catalog} compact/>
+           </View>)}
+       </View>}
+     </View>
+   </Section>}
    <ErrorText message={error}/>
    {loading&&<ActivityIndicator style={{marginVertical:22}} color={c.aqua}/>}
    {!!recent.length&&<Section title="Escuchadas recientemente" onMore={()=>router.push('/(tabs)/library')}>
@@ -122,6 +157,10 @@ const styles=StyleSheet.create({
  shortcuts:{flexDirection:'row',gap:10,marginBottom:29,flexWrap:'wrap'},
  shortcut:{flexGrow:1,flexBasis:'20%',minWidth:114,minHeight:83,backgroundColor:ink.panel,borderColor:ink.border,borderWidth:1,borderRadius:15,alignItems:'center',justifyContent:'center',padding:10},
  shortcutIcon:{color:c.aqua,fontSize:24,fontWeight:'900'},shortcutLabel:{color:c.ink,marginTop:7,fontWeight:'750',fontSize:12,textAlign:'center'},
+ localSong:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderColor:'#264A42'},
+ localInfo:{flex:1,minWidth:0,flexDirection:'row',gap:12,alignItems:'center'},
+ localTitle:{fontSize:14,fontWeight:'900',color:c.ink},
+ localArtist:{fontSize:11,color:ink.muted,marginTop:5},
  twoCol:{flexDirection:'row',gap:24},railTile:{width:140,minWidth:140},railTitle:{fontSize:13,fontWeight:'900',color:c.ink,marginTop:9},
  railMeta:{fontSize:11,color:ink.muted,marginTop:3},
  creator:{flexDirection:'row',alignItems:'center',gap:14,padding:17,backgroundColor:'#0E2928',borderWidth:1,borderColor:'#2B6B5E',borderRadius:17,marginTop:8,marginBottom:5},
