@@ -37,6 +37,9 @@ jobs:
       - name: Instalar dependencias de Expo Web
         working-directory: mobile
         run: npm install --no-audit --no-fund
+      - name: Probar relación entre 25 MP3 y fichas
+        working-directory: mobile
+        run: npm run check:local-audio
       - name: Comprobar bundle web
         working-directory: mobile
         run: npx expo export --platform web
