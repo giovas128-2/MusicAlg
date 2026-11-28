@@ -1,13 +1,14 @@
 import React,{useEffect,useState} from 'react';
-import {View,Text,Image,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
+import {View,Text,Image,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions,Platform} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {request,API_URL} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
 import {Cover,PageTitle,ErrorText,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import {useLocalAudio} from '../../src/local-audio';
 
 export default function ReferenceDetail(){
- const {clave}=useLocalSearchParams(),{width}=useWindowDimensions();
+ const {clave}=useLocalSearchParams(),{width}=useWindowDimensions(),local=useLocalAudio();
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{
    if(typeof clave!=='string'){setLoading(false);return;}
@@ -20,11 +21,13 @@ export default function ReferenceDetail(){
  const item=data?.referencia;
  const cover=item?.estadoPortada==='autorizada'&&item.portadaUrl?item.portadaUrl:(item?.albumId?.portadaUrl||null);
  const qrUrl=item?`${API_URL}/referencias/electronica/${encodeURIComponent(item.clave)}/qr.png`:null;
+ const localReady=item&&local.hasFile(item.clave);
  return <MusicScreen innerMaxWidth={870}>
    <TouchableOpacity accessibilityRole="button" onPress={()=>router.back()} style={styles.back}>
      <Text style={{color:c.aqua,fontWeight:'900'}}>‹  Volver a electrónica</Text>
    </TouchableOpacity>
-   <PageTitle eyebrow="CATÁLOGO MUSICAL" title="Ficha de canción" subtitle="Información de referencia, sin reproducción de audio comercial."/>
+   <PageTitle eyebrow="CATÁLOGO MUSICAL" title="Ficha de canción"
+     subtitle="Ficha del catálogo y reproducción de prueba con archivos de tu laptop, sin publicar audio."/>
    {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:30}}/>}
    <ErrorText message={error}/>
    {!!item&&<>
@@ -36,7 +39,19 @@ export default function ReferenceDetail(){
          <Text style={styles.artist}>{item.artistaNombre}</Text>
          {!!item.album&&<Text style={styles.metadata}>Lanzamiento: {item.album}{item.anio?' · '+item.anio:''}</Text>}
          {!!item.albumId?.portadaConceptual&&<Text style={styles.coverNote}>Portada conceptual de MusicAlg · No oficial</Text>}
-         <View style={styles.status}><Text style={styles.statusText}>Solo información · Audio no disponible</Text></View>
+         <View style={[styles.status,localReady&&styles.statusReady]}>
+           <Text style={[styles.statusText,localReady&&{color:'#81F7CF'}]}>
+             {localReady?'♫  MP3 local conectado':'Ficha informativa · Sin audio publicado'}
+           </Text>
+         </View>
+         {!!localReady&&<TouchableOpacity accessibilityRole="button" style={styles.play}
+            onPress={()=>{if(local.playTrack(item))router.push('/player-local')}}>
+           <Text style={styles.playText}>▶  Reproducir en MusicAlg</Text>
+         </TouchableOpacity>}
+         {!localReady&&Platform.OS==='web'&&<TouchableOpacity accessibilityRole="button"
+            onPress={()=>router.push('/(tabs)/search')} style={styles.connect}>
+           <Text style={styles.connectText}>♫  Conectar carpeta demo-audio</Text>
+         </TouchableOpacity>}
        </View>
      </View>
      {!!item.artistaId?._id&&<TouchableOpacity accessibilityRole="button"
@@ -64,8 +79,8 @@ export default function ReferenceDetail(){
      </TouchableOpacity>}
      <View style={styles.panel}>
        <Text style={styles.heading}>Licencias y contenido</Text>
-       <Text style={styles.description}>MusicAlg todavía no tiene un archivo de audio autorizado para reproducir esta grabación.
-         {item.estadoPortada!=='autorizada'?' La imagen que ves es una ilustración de MusicAlg, no la carátula comercial oficial.':''}
+       <Text style={styles.description}>Esta ficha no tiene audio comercial publicado en el servidor. Puedes escuchar una copia local seleccionada por ti desde tu laptop, sin distribuirla.
+         {item.estadoPortada!=='autorizada'?' La imagen es una ilustración de MusicAlg, no la carátula comercial oficial.':''}
        </Text>
        <Text style={styles.description}>Este registro nos ayuda a organizar el catálogo sin distribuir archivos protegidos ni asumir permisos que aún no tenemos.</Text>
      </View>
@@ -90,6 +105,11 @@ const styles=StyleSheet.create({
  coverNote:{color:'#9DF2DA',fontSize:11,marginTop:10,lineHeight:18},
  status:{backgroundColor:'#423326',padding:11,borderRadius:10,alignSelf:'flex-start',marginTop:18},
  statusText:{fontSize:12,color:'#FFD7A7',fontWeight:'850'},
+ statusReady:{backgroundColor:'#0E3C35'},
+ play:{marginTop:15,backgroundColor:c.aqua,paddingHorizontal:19,paddingVertical:14,borderRadius:14,alignSelf:'flex-start'},
+ playText:{fontSize:13,color:'#00392C',fontWeight:'900'},
+ connect:{padding:13,borderRadius:13,marginTop:12,backgroundColor:'#183E38',borderWidth:1,borderColor:'#328470'},
+ connectText:{color:c.aqua,fontSize:12,fontWeight:'900'},
  artistCard:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#11322E',borderColor:'#2A7969',borderWidth:1,padding:15,borderRadius:17,marginBottom:18},
  artistCardKicker:{color:c.aqua,fontWeight:'900',fontSize:10,letterSpacing:1.1},
  artistCardName:{color:c.ink,fontWeight:'900',fontSize:16,marginTop:5},
