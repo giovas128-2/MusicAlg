@@ -51,6 +51,13 @@ export default function Search(){
   const showSongs=tab==='Todo'||tab==='Canciones',showArtists=tab==='Todo'||tab==='Artistas',showAlbums=tab==='Todo'||tab==='Álbumes';
   return <MusicScreen innerMaxWidth={1180}>
     <PageTitle eyebrow="ENCUENTRA TU SONIDO" title="Explorar música" subtitle="Busca canciones, artistas, álbumes y géneros de MusicAlg."/>
+    <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/electronica')}
+      style={styles.featureReference}>
+      <View style={styles.featureIcon}><Text style={{fontSize:25,color:c.aqua}}>♫</Text></View>
+      <View style={{flex:1,minWidth:0}}><Text style={styles.featureTitle}>Clásicos de electrónica</Text>
+        <Text style={styles.featureSub}>Explora fichas de artistas y canciones famosas (sin audio)</Text></View>
+      <Text style={{fontSize:26,color:c.aqua}}>›</Text>
+    </TouchableOpacity>
     <View style={styles.searchBar}><Text style={styles.magnify}>⌕</Text>
       <TextInput value={query} onChangeText={setQuery} placeholder="¿Qué quieres escuchar hoy?"
         accessibilityLabel="Buscar en MusicAlg" autoCapitalize="none" autoCorrect={false}
@@ -90,6 +97,9 @@ export default function Search(){
   </MusicScreen>;
 }
 const styles=StyleSheet.create({
+  featureReference:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#0F302D',borderWidth:1,borderColor:'#2B7C6B',padding:13,borderRadius:17,marginBottom:19},
+  featureIcon:{width:47,height:47,borderRadius:13,backgroundColor:'#174C43',alignItems:'center',justifyContent:'center'},
+  featureTitle:{fontSize:15,fontWeight:'900',color:c.ink},featureSub:{color:ink.muted,fontSize:11,lineHeight:17,marginTop:6},
   searchBar:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#2C625D',backgroundColor:'#12252A',borderRadius:18,maxWidth:850,paddingHorizontal:16,marginBottom:17,minHeight:57},
   magnify:{fontSize:29,color:c.aqua,marginRight:13},searchInput:{flex:1,color:c.ink,fontSize:14,minHeight:54},
   clear:{padding:9},filters:{flexDirection:'row',flexWrap:'wrap',marginBottom:24,gap:4},

@@ -12,9 +12,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm install --no-audit --no-fund
       - name: Revisar sintaxis del backend
         working-directory: backend
         run: npm run check
+      - name: Verificar QR local
+        working-directory: backend
+        run: node --input-type=module -e "import QRCode from 'qrcode'; const data=await QRCode.toBuffer('https://musicalg.example/referencia/test'); if(data.length<100)process.exit(1);"
   build-expo-web:
     runs-on: ubuntu-latest
     env:
