@@ -105,16 +105,23 @@ export default function LocalDemo(){
     <PageTitle eyebrow="PROYECTO ESCOLAR · SOLO LAPTOP" title="Reproductor local de prueba"
       subtitle="Escucha tus propios archivos desde la laptop. Los MP3 nunca se suben a MusicAlg, MongoDB ni Backblaze."/>
     <View style={styles.card}>
-      <Text style={styles.heading}>1. Selecciona tus 25 MP3</Text>
-      <Text style={styles.sub}>En la ventana de archivos entra a Descargas → canciones, presiona Ctrl + A y después Abrir. MusicAlg relacionará cada archivo con su canción.</Text>
-      {loading?<Text style={styles.sub}>Cargando fichas del catálogo…</Text>:
-        <input aria-label="Elegir audios desde mi laptop" type="file" multiple
-          disabled={!catalog.length} accept=".mp3,.m4a,.wav,.ogg,.flac,audio/*"
+      <Text style={styles.heading}>1. Abre la carpeta de tus MP3</Text>
+      <Text style={styles.sub}>Ya los guardaste en MusicAlg. Pulsa «Elegir carpeta demo-audio» y selecciona backend → local-assets → demo-audio desde el Explorador de Windows. No hace falta seleccionar uno por uno.</Text>
+      {loading?<Text style={styles.sub}>Cargando fichas del catálogo…</Text>:<>
+        <Text style={styles.filePickerLabel}>Elegir carpeta demo-audio</Text>
+        <input aria-label="Abrir carpeta con los MP3 de MusicAlg" type="file"
+          webkitdirectory="" directory="" multiple disabled={!catalog.length}
           onChange={loadFiles} style={{width:'100%',boxSizing:'border-box',padding:14,borderRadius:11,
-            border:'1px solid #3a7f70',background:'#112c2a',color:'#dcfff4',fontSize:14}}/>}
+            border:'1px solid #3a7f70',background:'#112c2a',color:'#dcfff4',fontSize:14}}/>
+        <Text style={[styles.sub,{marginTop:13}]}>¿Prefieres elegir archivos sueltos? También puedes abrir varios MP3 individuales:</Text>
+        <input aria-label="Elegir MP3 individuales desde mi laptop" type="file" multiple
+          disabled={!catalog.length} accept=".mp3,.m4a,.wav,.ogg,.flac,audio/*"
+          onChange={loadFiles} style={{width:'100%',boxSizing:'border-box',padding:10,borderRadius:11,
+            border:'1px solid #31594e',background:'#0d2525',color:'#dcfff4',fontSize:12,marginTop:7}}/>
+      </>}
       {!!error&&<Text style={styles.error}>{error}</Text>}
       {!!notice&&<Text style={styles.notice}>{notice}</Text>}
-      <Text style={styles.disclaimer}>Uso local de demostración: no guarda ni comparte los audios. Al actualizar o cerrar esta página tendrás que seleccionarlos otra vez. Para distribución pública necesitamos los derechos correspondientes.</Text>
+      <Text style={styles.disclaimer}>Por seguridad, el navegador pide que elijas la carpeta al abrir la demo. Aunque Windows pueda mostrar la palabra «Cargar», MusicAlg no envía los archivos a ningún servidor: los reproduce desde esta laptop. Al recargar o cerrar tendrás que volver a seleccionarla.</Text>
     </View>
     {unmatched.length>0&&<View style={styles.card}>
       <Text style={styles.heading}>Archivos que necesitan revisión ({unmatched.length})</Text>
@@ -180,6 +187,7 @@ const styles=StyleSheet.create({
   back:{alignSelf:'flex-start',paddingVertical:12,marginBottom:10},
   card:{borderWidth:1,borderColor:'#29564d',backgroundColor:'#0c2022',borderRadius:19,padding:20,marginBottom:18},
   heading:{fontSize:19,fontWeight:'900',color:c.ink,marginBottom:9},
+  filePickerLabel:{fontSize:13,color:'#83f6d6',fontWeight:'900',marginTop:15,marginBottom:8},
   sub:{fontSize:12,color:ink.muted,lineHeight:19,marginTop:5},
   disclaimer:{fontSize:11,color:'#b7d0ca',marginTop:14,lineHeight:19},
   error:{fontSize:12,color:'#ffb5bd',marginTop:11},
