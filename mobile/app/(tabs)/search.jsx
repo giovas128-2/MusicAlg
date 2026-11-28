@@ -17,7 +17,7 @@ export default function Search(){
   const [tab,setTab]=useState('Todo');
   const [genres,setGenres]=useState([]);
   const [selected,setSelected]=useState(typeof genre==='string'?genre:'');
-  const [artists,setArtists]=useState([]),[albums,setAlbums]=useState([]),[songs,setSongs]=useState([]);
+  const [artists,setArtists]=useState([]),[albums,setAlbums]=useState([]),[songs,setSongs]=useState([]),[references,setReferences]=useState([]);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
 
   useEffect(()=>{if(typeof genre==='string')setSelected(genre);},[genre]);
@@ -38,26 +38,32 @@ export default function Search(){
     const timer=setTimeout(()=>{
       setLoading(true);setError('');
       const params=`?limit=50&q=${encodeURIComponent(query.trim())}${selected?`&generoId=${encodeURIComponent(selected)}`:''}`;
-      request('/songs'+params,{token}).then(r=>{if(active)setSongs(r.songs||[])})
-        .catch(e=>{if(active)setError(e.message)})
-        .finally(()=>{if(active)setLoading(false)});
+      Promise.allSettled([
+        request('/songs'+params,{token}),
+        request('/referencias/electronica')
+      ]).then(results=>{
+        if(!active)return;
+        if(results[0].status==='fulfilled')setSongs(results[0].value.songs||[]);
+        else {setSongs([]);setError(results[0].reason?.message||'No se pudieron cargar las canciones.');}
+        if(results[1].status==='fulfilled')setReferences(results[1].value||[]);
+        else {setReferences([]);setError(results[1].reason?.message||'No se pudieron cargar las fichas musicales.');}
+      }).finally(()=>{if(active)setLoading(false)});
     },250);
     return()=>{active=false;clearTimeout(timer);};
   },[query,selected,token]);
 
   const term=query.trim().toLocaleLowerCase('es');
+  const normalize=text=>String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
+  const selectedGenre=genres.find(g=>String(g._id)===String(selected))?.nombre||'';
+  const showElectronicReferences=!selected||normalize(selectedGenre)==='electronica';
+  const visibleReferences=showElectronicReferences?references.filter(ref=>
+    !term||[ref.nombre,ref.artistaNombre,ref.album].some(value=>normalize(value).includes(normalize(term)))
+  ):[];
   const foundArtists=useMemo(()=>artists.filter(a=>!term||a.nombreArtistico?.toLocaleLowerCase('es').includes(term)),[artists,term]);
   const foundAlbums=useMemo(()=>albums.filter(a=>!term||[a.nombre,a.artistaId?.nombreArtistico].some(v=>String(v||'').toLocaleLowerCase('es').includes(term))),[albums,term]);
   const showSongs=tab==='Todo'||tab==='Canciones',showArtists=tab==='Todo'||tab==='Artistas',showAlbums=tab==='Todo'||tab==='Álbumes';
   return <MusicScreen innerMaxWidth={1180}>
     <PageTitle eyebrow="ENCUENTRA TU SONIDO" title="Explorar música" subtitle="Busca canciones, artistas, álbumes y géneros de MusicAlg."/>
-    <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/electronica')}
-      style={styles.featureReference}>
-      <View style={styles.featureIcon}><Text style={{fontSize:25,color:c.aqua}}>♫</Text></View>
-      <View style={{flex:1,minWidth:0}}><Text style={styles.featureTitle}>Clásicos de electrónica</Text>
-        <Text style={styles.featureSub}>Explora fichas de artistas y canciones famosas (sin audio)</Text></View>
-      <Text style={{fontSize:26,color:c.aqua}}>›</Text>
-    </TouchableOpacity>
     <View style={styles.searchBar}><Text style={styles.magnify}>⌕</Text>
       <TextInput value={query} onChangeText={setQuery} placeholder="¿Qué quieres escuchar hoy?"
         accessibilityLabel="Buscar en MusicAlg" autoCapitalize="none" autoCorrect={false}
@@ -74,11 +80,35 @@ export default function Search(){
       <Text style={styles.selectedText}>Filtro: {genres.find(g=>g._id===selected)?.nombre||'Género seleccionado'}  ×  Quitar</Text>
     </TouchableOpacity>}
     {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
-    {showSongs&&<Section title={term||selected?'Resultados en canciones':'Canciones disponibles'} subtitle={!loading?`${songs.length} canciones en el catálogo`:undefined}>
-      {songs.length?<View style={wide?styles.columns:undefined}>
-        <View style={styles.column}>{songs.slice(0,wide?Math.ceil(songs.length/2):songs.length).map((s,i)=><SongLine song={s} key={s._id} index={i} queue={songs} onError={setError}/>)}</View>
-        {wide&&<View style={styles.column}>{songs.slice(Math.ceil(songs.length/2)).map((s,i)=><SongLine song={s} key={s._id} index={i+10} onError={setError}/>)}</View>}
-      </View>:!loading&&<EmptyPanel icon="⌕" title="No encontramos canciones" description="Prueba otro nombre, género o vuelve más adelante para descubrir nuevos lanzamientos."/>}
+    {showSongs&&<Section title={term||selected?'Resultados en canciones':'Canciones disponibles'}
+      subtitle={!loading?`${songs.length} con audio · ${visibleReferences.length} fichas informativas sin audio`:undefined}>
+      {!!songs.length&&<View style={{marginBottom:15}}>
+        <Text style={styles.catalogHeading}>Canciones para escuchar</Text>
+        <View style={wide?styles.columns:undefined}>
+          <View style={styles.column}>{songs.slice(0,wide?Math.ceil(songs.length/2):songs.length).map((song,i)=>
+            <SongLine song={song} key={song._id} index={i} queue={songs} onError={setError}/>)}</View>
+          {wide&&<View style={styles.column}>{songs.slice(Math.ceil(songs.length/2)).map((song,i)=>
+            <SongLine song={song} key={song._id} index={i+10} queue={songs} onError={setError}/>)}</View>}
+        </View>
+      </View>}
+      {!!visibleReferences.length&&<View style={styles.references}>
+        <Text style={styles.catalogHeading}>Electrónica · fichas de canciones famosas</Text>
+        <Text style={styles.referencesInfo}>Son fichas informativas. Todavía no contamos con autorización para reproducir sus grabaciones.</Text>
+        {visibleReferences.map((item,i)=><TouchableOpacity key={item.clave} accessibilityRole="button"
+          accessibilityLabel={`Ver ficha de ${item.nombre}, sin audio`}
+          onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
+          style={styles.referenceRow}>
+          <Cover size={55} index={i}/>
+          <View style={styles.referenceBody}>
+            <Text style={styles.referenceTitle} numberOfLines={1}>{item.nombre}</Text>
+            <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · Electrónica</Text>
+            <Text style={styles.referenceBadge}>Ficha informativa · Sin audio</Text>
+          </View>
+          <Text style={styles.referenceArrow}>›</Text>
+        </TouchableOpacity>)}
+      </View>}
+      {!loading&&!songs.length&&!visibleReferences.length&&<EmptyPanel icon="⌕"
+        title="No encontramos canciones" description="Prueba otro nombre o género. Las fichas sin audio aparecerán dentro de Electrónica."/>}
     </Section>}
     {showArtists&&!selected&&<Section title={term?'Artistas encontrados':'Artistas de MusicAlg'}>
       {foundArtists.length?<View style={styles.artistGrid}>{foundArtists.map((a,i)=><TouchableOpacity key={a._id}
@@ -97,9 +127,15 @@ export default function Search(){
   </MusicScreen>;
 }
 const styles=StyleSheet.create({
-  featureReference:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#0F302D',borderWidth:1,borderColor:'#2B7C6B',padding:13,borderRadius:17,marginBottom:19},
-  featureIcon:{width:47,height:47,borderRadius:13,backgroundColor:'#174C43',alignItems:'center',justifyContent:'center'},
-  featureTitle:{fontSize:15,fontWeight:'900',color:c.ink},featureSub:{color:ink.muted,fontSize:11,lineHeight:17,marginTop:6},
+  catalogHeading:{fontSize:16,fontWeight:'900',color:c.ink,marginBottom:10},
+  references:{marginTop:15},
+  referencesInfo:{color:ink.muted,fontSize:12,lineHeight:19,marginBottom:11},
+  referenceRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:11,borderBottomWidth:1,borderBottomColor:ink.border},
+  referenceBody:{flex:1,minWidth:0},
+  referenceTitle:{color:c.ink,fontSize:14,fontWeight:'850'},
+  referenceArtist:{color:ink.muted,fontSize:12,marginTop:5},
+  referenceBadge:{color:'#95F5D4',fontSize:10,marginTop:7,fontWeight:'800'},
+  referenceArrow:{fontSize:25,color:c.aqua,paddingHorizontal:5},
   searchBar:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#2C625D',backgroundColor:'#12252A',borderRadius:18,maxWidth:850,paddingHorizontal:16,marginBottom:17,minHeight:57},
   magnify:{fontSize:29,color:c.aqua,marginRight:13},searchInput:{flex:1,color:c.ink,fontSize:14,minHeight:54},
   clear:{padding:9},filters:{flexDirection:'row',flexWrap:'wrap',marginBottom:24,gap:4},
