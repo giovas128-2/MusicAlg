@@ -70,7 +70,7 @@ export default function Library(){
           button="＋ Crear playlist" onPress={()=>setCreating(true)}/>}
      </Section>}
     {tab==='Favoritos'&&<Section title="Tus canciones favoritas" subtitle={`${favorites.length} canciones guardadas`}>
-      {favorites.map((s,i)=><SongLine key={s._id} song={s} index={i} onError={setError}/>)}
+      {favorites.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={visible} onError={setError}/>)}
       {!loading&&!favorites.length&&<EmptyPanel icon="♡" title="Todavía no tienes favoritos" description="Toca el corazón del reproductor para guardar las canciones que más disfrutas." button="Buscar canciones" onPress={()=>router.push('/(tabs)/search')}/>}
     </Section>}
     {tab==='Álbumes'&&<Section title="Álbumes de MusicAlg" subtitle="Explora los lanzamientos disponibles">
@@ -78,7 +78,7 @@ export default function Library(){
          onPress={()=>router.push({pathname:'/album/[id]',params:{id:a._id}})}/>)}</Grid>:!loading&&<EmptyPanel icon="▣" title="Aún no hay álbumes" description="Los álbumes aparecerán cuando los artistas los publiquen."/>}
     </Section>}
     {tab==='Recientes'&&<Section title="Escuchadas recientemente">
-      {recent.map((s,i)=><SongLine key={s._id} song={s} index={i} onError={setError}/>)}
+      {recent.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={visible} onError={setError}/>)}
       {!loading&&!recent.length&&<EmptyPanel title="Tu historial comienza con una canción" description="Lo que escuches en MusicAlg aparecerá aquí." button="Explorar música" onPress={()=>router.push('/(tabs)/search')}/>}
     </Section>}
     <TouchableOpacity onPress={()=>router.push('/my-music')} style={styles.creator} accessibilityRole="button">
