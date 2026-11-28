@@ -23,6 +23,14 @@ La aplicación NO presenta estas fichas como música reproducible. Las portadas 
 
 El registro incluye la clave única, nombres, género, estados de autorización de portada y audio, y código de referencia QR. Los campos de álbum, subgénero, año y portada quedan editables o vacíos para completar solo después de verificar sus datos y los derechos de uso. No hay audio importado.
 
+## Forma más sencilla: desde el panel de administrador
+
+Una vez actualizada la aplicación, inicia sesión como **superadministrador** y abre **Electrónica** en el menú lateral. Pulsa **Cargar 10 referencias iniciales** y confirma. Esto usa un endpoint protegido de MusicAlg y solo escribe fichas informativas, no audio ni portadas.
+
+La lista se actualizará automáticamente y el Dashboard mostrará el contador **Referencias de electrónica** separado del contador de **Canciones publicadas**. Es normal que el segundo siga en cero hasta aprobar un audio propio/autorizado.
+
+Si lo prefieres, también puedes cargar las fichas desde la terminal con el comando siguiente.
+
 ## Cómo insertar estas 10 referencias en MongoDB
 
 Desde Git Bash, una vez descargados los cambios de `main` y con `backend/.env` configurado:

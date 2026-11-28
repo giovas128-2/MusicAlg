@@ -9,6 +9,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import QRCode from 'qrcode';
+import {seedElectronicReferences} from './electronic-reference-seed.js';
 import { z } from 'zod';
 import { Usuario, Empleado, Genero, Artista, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
 import { subirAudio, crearEnlaceTemporal } from './storage.js';
@@ -235,6 +236,20 @@ app.post('/api/me/playlists/:id/songs/:songId',auth,asyncRoute(async(req,res)=>{
   if(!pl.canciones.some(x=>String(x)===req.params.songId))pl.canciones.push(req.params.songId);
   await pl.save();res.json(pl);
 }));
+// Las fichas informativas son un catálogo distinto del audio publicado.
+// Lectura para personal autorizado a ver estadísticas; carga inicial solo superadmin.
+app.get('/api/admin/references',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
+  const entries=await ReferenciaMusical.find({genero:'Electrónica'})
+    .select('clave nombre artistaNombre genero subgenero album anio estadoAudio estadoPortada qrCodigo')
+    .sort({artistaNombre:1,nombre:1}).limit(100).lean();
+  res.set('Cache-Control','no-store').json(entries);
+}));
+app.post('/api/admin/references/seed',auth,asyncRoute(async(req,res)=>{
+  if(req.user.rol!=='superadmin')fail('Solo el superadministrador puede cargar el catálogo inicial.',403);
+  const result=await seedElectronicReferences();
+  await audit(req.user,'cargar_referencias','referenciasMusicales');
+  res.set('Cache-Control','no-store').json({ok:true,...result});
+}));
 // Métricas calculadas exclusivamente con registros reales de MongoDB.
 // Los agregados agrupan por mes UTC para que cada intervalo tenga un identificador estable.
 app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
@@ -249,7 +264,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
     return {mes:monthKey(d), reproducciones:0, registradas:0};
   });
   const groupMonths = [{$match:{createdAt:{$gte:firstMonth}}},{$group:{_id:{$dateToString:{format:'%Y-%m',date:'$createdAt',timezone:'UTC'}},total:{$sum:1}}}];
-  const [usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,
+  const [usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,referencias,
     reproduccionesPorMes,cancionesPorMes,publicadasPorGenero,listaGeneros,recientes,actividad] = await Promise.all([
     Usuario.countDocuments({rol:'usuario'}),
     Cancion.countDocuments({estado:'publicada'}),
@@ -257,7 +272,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
     Genero.countDocuments({activo:true}),
     Usuario.countDocuments({rol:'usuario',estado:'suspendido'}),
     Empleado.countDocuments({estado:'activo'}),
-    Historial.countDocuments(),Playlist.countDocuments(),Favorito.countDocuments(),
+    Historial.countDocuments(),Playlist.countDocuments(),Favorito.countDocuments(),ReferenciaMusical.countDocuments({genero:'Electrónica'}),
     Historial.aggregate(groupMonths),Cancion.aggregate(groupMonths),
     Cancion.aggregate([{$match:{estado:'publicada'}},{$group:{_id:'$generoId',total:{$sum:1}}}]),
     Genero.find({activo:true}).select('_id nombre').sort({nombre:1}).lean(),
@@ -270,7 +285,7 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
   const genreCounts=new Map(publicadasPorGenero.map(x=>[String(x._id),x.total]));
   const porGenero=listaGeneros.map(g=>({id:String(g._id),nombre:g.nombre,canciones:genreCounts.get(String(g._id))||0})).sort((a,b)=>b.canciones-a.canciones||a.nombre.localeCompare(b.nombre,'es'));
   res.set('Cache-Control','no-store').json({
-    usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,
+    usuarios,canciones,pendientes,generos,bloqueados,empleados,reproducciones,playlists,favoritos,referencias,
     timeline,porGenero,
     recientes:recientes.map(s=>({id:String(s._id),nombre:s.nombre,artista:s.artistaNombre,genero:s.generoId?.nombre||'Sin género',estado:s.estado,fecha:s.createdAt})),
     actividad:actividad.map(a=>({id:String(a._id),accion:a.accion,modulo:a.modulo,usuario:a.usuarioId?.nombre||'Sistema',fecha:a.createdAt}))
