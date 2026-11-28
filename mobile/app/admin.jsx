@@ -141,8 +141,8 @@ export default function Admin(){
     if(user?.rol!=='superadmin')return setError('Esta acción requiere ser superadministrador.');
     await run(
       ()=>request('/admin/references/seed',{token,method:'POST'}),
-      'Catálogo inicial registrado. Las fichas son informativas y no incluyen audios ni portadas comerciales.',
-      '¿Registrar las diez fichas iniciales de electrónica? No se cargará ningún archivo de audio ni portada. La acción se puede repetir sin duplicar.'
+      'Catálogo de 25 fichas y 10 artistas actualizado. Las fichas no incluyen audio comercial.',
+      '¿Completar las 25 fichas de electrónica y sus 10 perfiles de artistas? No se cargará ningún archivo de audio ni portada. La acción se puede repetir sin duplicar.'
     );
   }
   async function createGenre(){
@@ -267,7 +267,7 @@ export default function Admin(){
         <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
         <Text style={styles.description}>Aquí aparece toda la música catalogada, incluida Electrónica. Las fichas informativas no contienen audio ni pueden desactivarse como canciones publicadas.</Text>
         {user.rol==='superadmin'&&<View style={styles.referenceActions}>
-          <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Cargar 10 fichas iniciales</Press>
+          <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar 25 fichas y 10 artistas</Press>
           <Text style={styles.muted}>Esta carga no duplica registros y no incorpora audio ni portadas ajenas.</Text>
         </View>}
         <Text style={styles.catalogSubheading}>♫  Grabaciones registradas ({catalogSongs.length})</Text>
