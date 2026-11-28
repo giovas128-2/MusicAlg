@@ -98,7 +98,7 @@ export default function Search(){
           accessibilityLabel={`Ver ficha de ${item.nombre}, sin audio`}
           onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
           style={styles.referenceRow}>
-          <Cover size={55} index={i}/>
+          <Cover size={55} index={i} uri={item.artistaId?.fotoUrl}/>
           <View style={styles.referenceBody}>
             <Text style={styles.referenceTitle} numberOfLines={1}>{item.nombre}</Text>
             <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · Electrónica</Text>
