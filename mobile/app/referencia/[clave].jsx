@@ -38,6 +38,17 @@ export default function ReferenceDetail(){
          <View style={styles.status}><Text style={styles.statusText}>Solo información · Audio no disponible</Text></View>
        </View>
      </View>
+     {!!item.artistaId?._id&&<TouchableOpacity accessibilityRole="button"
+       accessibilityLabel={`Abrir perfil de ${item.artistaId.nombreArtistico}`}
+       onPress={()=>router.push({pathname:'/artist/[id]',params:{id:item.artistaId._id}})}
+       style={styles.artistCard}>
+       <Cover uri={item.artistaId.fotoUrl} size={62} shape="circle"/>
+       <View style={{flex:1,minWidth:0}}>
+         <Text style={styles.artistCardKicker}>PERFIL DEL ARTISTA</Text>
+         <Text style={styles.artistCardName}>{item.artistaId.nombreArtistico}</Text>
+       </View>
+       <Text style={styles.artistCardArrow}>›</Text>
+     </TouchableOpacity>}
      <View style={styles.panel}>
        <Text style={styles.heading}>Licencias y contenido</Text>
        <Text style={styles.description}>MusicAlg todavía no tiene un archivo de audio autorizado para reproducir esta grabación.
@@ -65,6 +76,10 @@ const styles=StyleSheet.create({
  metadata:{color:ink.muted,marginTop:12,fontSize:12},
  status:{backgroundColor:'#423326',padding:11,borderRadius:10,alignSelf:'flex-start',marginTop:18},
  statusText:{fontSize:12,color:'#FFD7A7',fontWeight:'850'},
+ artistCard:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#11322E',borderColor:'#2A7969',borderWidth:1,padding:15,borderRadius:17,marginBottom:18},
+ artistCardKicker:{color:c.aqua,fontWeight:'900',fontSize:10,letterSpacing:1.1},
+ artistCardName:{color:c.ink,fontWeight:'900',fontSize:16,marginTop:5},
+ artistCardArrow:{color:c.aqua,fontSize:29},
  panel:{backgroundColor:ink.panel,borderRadius:18,borderWidth:1,borderColor:ink.border,padding:21,marginBottom:17},
  heading:{color:c.ink,fontSize:18,fontWeight:'900',marginBottom:11},
  description:{color:ink.muted,fontSize:13,lineHeight:21,marginBottom:10},
