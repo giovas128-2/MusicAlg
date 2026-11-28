@@ -70,6 +70,7 @@ export function AlbumTile({album,index=0,onPress}){
     <Cover uri={album.portadaUrl} size="100%" style={{aspectRatio:1,height:undefined}} index={index}/>
     <Text numberOfLines={1} style={styles.tileTitle}>{name}</Text>
     <Text numberOfLines={1} style={styles.tileMeta}>{getArtist(album.artistaId)}</Text>
+    <Text numberOfLines={1} style={styles.tileType}>{album.tipo==='sencillo'?'Sencillo':album.tipo==='ep'?'EP':'Álbum'}{album.anio?' · '+album.anio:''}{album.origen==='referencia'?' · Ficha':''}</Text>
   </TouchableOpacity>;
 }
 export function PlaylistTile({playlist,index=0,onPress}){
@@ -133,6 +134,7 @@ const styles=StyleSheet.create({
   albumTile:{width:'100%',minWidth:0},playlistTile:{width:'100%',minWidth:0},
   tileTitle:{fontWeight:'850',fontSize:13,color:c.ink,marginTop:9},
   tileMeta:{fontSize:11,color:ink.muted,marginTop:4},
+  tileType:{fontSize:10,color:c.aqua,marginTop:5,fontWeight:'800'},
   tileBadge:{position:'absolute',right:9,bottom:9,width:37,height:37,borderRadius:19,alignItems:'center',justifyContent:'center',backgroundColor:c.aqua},
   genreTile:{height:116,borderRadius:18,overflow:'hidden',borderWidth:1,borderColor:'rgba(65,230,195,.21)',padding:15,justifyContent:'space-between'},
   genreSymbol:{fontSize:31,fontWeight:'900',color:'#8FFFE9',textAlign:'right'},
