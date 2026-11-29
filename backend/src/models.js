@@ -106,6 +106,14 @@ const playlistSchema = new Schema({
 playlistSchema.index({ usuarioId: 1, createdAt: -1 });
 export const Playlist = model('Playlist', playlistSchema, 'playlists');
 
+// Artistas que sigue cada oyente. No implica una cifra de seguidores inventada.
+const followArtistSchema = new Schema({
+  usuarioId:{...id,ref:'Usuario',required:true},
+  artistaId:{...id,ref:'Artista',required:true}
+},standard);
+followArtistSchema.index({usuarioId:1,artistaId:1},{unique:true});
+export const ArtistaSeguido = model('ArtistaSeguido',followArtistSchema,'artistasSeguidos');
+
 const favSchema = new Schema({ usuarioId: { ...id, ref: 'Usuario', required: true }, cancionId: { ...id, ref: 'Cancion', required: true }}, standard);
 favSchema.index({ usuarioId: 1, cancionId: 1 }, { unique: true });
 export const Favorito = model('Favorito', favSchema, 'favoritos');
