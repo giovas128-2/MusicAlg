@@ -14,7 +14,7 @@ import multer from 'multer';
 import QRCode from 'qrcode';
 import {seedElectronicReferences} from './electronic-reference-seed.js';
 import { z } from 'zod';
-import { Usuario, Empleado, Genero, Artista, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
+import { Usuario, Empleado, Genero, Artista, ArtistaSeguido, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
 import { subirAudio, crearEnlaceTemporal } from './storage.js';
 
 for (const k of ['MONGODB_URI','JWT_SECRET']) {
@@ -143,7 +143,7 @@ app.get('/api/artists/:id',auth,asyncRoute(async(req,res)=>{
   const artist=await Artista.findOne({_id:asId(req.params.id),estado:'activo'}).lean();
   if(!artist)fail('Artista no encontrado.',404);
   const [albums,songs,references]=await Promise.all([
-    Album.find({artistaId:artist._id}).sort({fechaLanzamiento:-1}).select('nombre portadaUrl descripcion fechaLanzamiento slug anio tipo origen').lean(),
+    Album.find({artistaId:artist._id}).sort({anio:-1,nombre:1}).select('nombre portadaUrl descripcion fechaLanzamiento slug anio tipo origen').lean(),
     Cancion.find({artistaId:artist._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).limit(50).lean(),
     ReferenciaMusical.find({artistaId:artist._id}).select('clave nombre artistaNombre genero estadoAudio albumId album anio').sort({nombre:1}).limit(100).lean()
   ]);
@@ -274,6 +274,25 @@ app.post('/api/songs/:id/played',auth,asyncRoute(async(req,res)=>{
   if(!song)fail('Canción no disponible.',404);
   await Promise.all([Historial.create({usuarioId:req.user._id,cancionId:song._id}), Cancion.updateOne({_id:song._id},{$inc:{reproducciones:1}})]);
   res.status(201).json({ok:true});
+}));
+// Seguir artistas desde la cuenta del oyente; las cifras del perfil provienen
+// del catálogo real, nunca de oyentes o seguidores ficticios.
+app.get('/api/me/artist-follows',auth,asyncRoute(async(req,res)=>{
+  const followed=await ArtistaSeguido.find({usuarioId:req.user._id})
+    .select('artistaId').sort({createdAt:-1}).lean();
+  res.set('Cache-Control','no-store').json({artistIds:followed.map(x=>String(x.artistaId))});
+}));
+app.put('/api/me/artist-follows/:id',auth,asyncRoute(async(req,res)=>{
+  const id=asId(req.params.id);
+  const exists=await Artista.exists({_id:id,estado:'activo'});
+  if(!exists)fail('Artista no disponible.',404);
+  await ArtistaSeguido.updateOne({usuarioId:req.user._id,artistaId:id},
+    {$setOnInsert:{usuarioId:req.user._id,artistaId:id}},{upsert:true});
+  res.set('Cache-Control','no-store').json({ok:true,following:true});
+}));
+app.delete('/api/me/artist-follows/:id',auth,asyncRoute(async(req,res)=>{
+  await ArtistaSeguido.deleteOne({usuarioId:req.user._id,artistaId:asId(req.params.id)});
+  res.set('Cache-Control','no-store').json({ok:true,following:false});
 }));
 app.get('/api/me/favorites',auth,asyncRoute(async(req,res)=>{
   const favs=await Favorito.find({usuarioId:req.user._id}).sort({createdAt:-1}).populate({path:'cancionId',match:{estado:'publicada'},select:'-audioKey'});

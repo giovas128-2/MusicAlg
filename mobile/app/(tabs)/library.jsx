@@ -4,16 +4,16 @@ import {router,useFocusEffect} from 'expo-router';
 import {useSession} from '../../src/session';
 import {request} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
-import {PageTitle,Section,SongLine,AlbumTile,PlaylistTile,EmptyPanel,ErrorText,Pill,Grid,ink} from '../../src/design';
+import {PageTitle,Section,SongLine,AlbumTile,PlaylistTile,Cover,ArtistLogo,EmptyPanel,ErrorText,Pill,Grid,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
 
-const tabs=['Playlists','Favoritos','Álbumes','Recientes'];
+const tabs=['Playlists','Favoritos','Artistas','Álbumes','Recientes'];
 export default function Library(){
   const {token}=useSession();
   const {width}=useWindowDimensions();
   const wide=width>=950;
   const [tab,setTab]=useState('Playlists');
-  const [playlists,setPlaylists]=useState([]),[favorites,setFavorites]=useState([]),[albums,setAlbums]=useState([]),[recent,setRecent]=useState([]);
+  const [playlists,setPlaylists]=useState([]),[favorites,setFavorites]=useState([]),[albums,setAlbums]=useState([]),[recent,setRecent]=useState([]),[followedArtists,setFollowedArtists]=useState([]);
   const [creating,setCreating]=useState(false),[name,setName]=useState(''),[description,setDescription]=useState('');
   const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const load=useCallback(()=>{
@@ -22,11 +22,14 @@ export default function Library(){
     setLoading(true);
     Promise.allSettled([
       request('/me/playlists',{token}),request('/me/favorites',{token}),
-      request('/albums',{token}),request('/me/recent',{token})
+      request('/albums',{token}),request('/me/recent',{token}),
+      request('/me/artist-follows',{token}),request('/artists',{token})
     ]).then(results=>{
       if(!active)return;
       const val=i=>results[i].status==='fulfilled'?results[i].value:null;
       setPlaylists(val(0)||[]);setFavorites(val(1)||[]);setAlbums(val(2)||[]);setRecent(val(3)||[]);
+      const followed=val(4)?.artistIds||[];
+      setFollowedArtists((val(5)||[]).filter(a=>followed.includes(String(a._id))));
       const failure=results.find(x=>x.status==='rejected');
       setError(failure?failure.reason?.message||'No fue posible cargar la biblioteca.':'');
     }).finally(()=>{if(active)setLoading(false);});
@@ -73,6 +76,25 @@ export default function Library(){
       {favorites.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={visible} onError={setError}/>)}
       {!loading&&!favorites.length&&<EmptyPanel icon="♡" title="Todavía no tienes favoritos" description="Toca el corazón del reproductor para guardar las canciones que más disfrutas." button="Buscar canciones" onPress={()=>router.push('/(tabs)/search')}/>}
     </Section>}
+    {tab==='Artistas'&&<Section title="Artistas que sigues"
+      subtitle={followedArtists.length+' perfiles guardados en tu cuenta'}>
+      {followedArtists.length?<View style={styles.artistFollowGrid}>
+        {followedArtists.map((artist,i)=><TouchableOpacity key={artist._id}
+          onPress={()=>router.push({pathname:'/artist/[id]',params:{id:artist._id}})}
+          accessibilityRole="button" style={styles.artistFollowCard}>
+          <View style={styles.artistFollowArtwork}>
+            <Cover uri={artist.fotoUrl} size={80} shape="circle" index={i}/>
+            {!!artist.logoUrl&&<View style={styles.artistFollowLogo}><ArtistLogo uri={artist.logoUrl} size={39}/></View>}
+          </View>
+          <View style={{flex:1,minWidth:0}}>
+            <Text style={styles.artistFollowName}>{artist.nombreArtistico}</Text>
+            <Text style={styles.artistFollowLabel}>Siguiendo · Ver perfil ›</Text>
+          </View>
+        </TouchableOpacity>)}
+      </View>:!loading&&<EmptyPanel icon="♡" title="Todavía no sigues a ningún artista"
+        description="Entra al perfil de tu artista favorito y pulsa Seguir para tenerlo aquí."
+        button="Explorar artistas" onPress={()=>router.push('/(tabs)/search')}/>}
+    </Section>}
     {tab==='Álbumes'&&<Section title="Álbumes de MusicAlg" subtitle="Explora los lanzamientos disponibles">
       {albums.length?<Grid>{albums.map((a,i)=><AlbumTile key={a._id} album={a} index={i}
          onPress={()=>router.push({pathname:'/album/[id]',params:{id:a._id}})}/>)}</Grid>:!loading&&<EmptyPanel icon="▣" title="Aún no hay álbumes" description="Los álbumes aparecerán cuando los artistas los publiquen."/>}
@@ -90,6 +112,12 @@ export default function Library(){
 }
 const styles=StyleSheet.create({
   tabs:{flexDirection:'row',flexWrap:'wrap',gap:3,marginBottom:25},
+  artistFollowGrid:{flexDirection:'row',flexWrap:'wrap',gap:13},
+  artistFollowCard:{backgroundColor:'#102A2B',borderRadius:16,borderWidth:1,borderColor:'#29574E',padding:15,flexDirection:'row',alignItems:'center',gap:17,flexBasis:'44%',flexGrow:1,minWidth:238},
+  artistFollowArtwork:{position:'relative',paddingRight:8,paddingBottom:7},
+  artistFollowLogo:{position:'absolute',right:0,bottom:0},
+  artistFollowName:{fontSize:15,fontWeight:'900',color:c.ink},
+  artistFollowLabel:{fontSize:11,fontWeight:'800',color:c.aqua,marginTop:6},
   createCard:{backgroundColor:ink.panel,borderWidth:1,borderColor:'#2B786A',borderRadius:19,padding:21,marginBottom:27,maxWidth:660},
   createTitle:{color:c.ink,fontWeight:'900',fontSize:21},createSub:{color:ink.muted,fontSize:12,marginTop:7,marginBottom:16},
   input:{minHeight:49,backgroundColor:ink.bg,borderColor:ink.border,borderWidth:1,borderRadius:12,color:c.ink,paddingHorizontal:15,paddingVertical:12},
