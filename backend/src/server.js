@@ -35,12 +35,21 @@ app.use('/api/artist-photos',express.static(portraitDir,{
   index:false,maxAge:'1h',
   setHeaders(res){res.setHeader('Cross-Origin-Resource-Policy','cross-origin');}
 }));
+// Logos aportados para el prototipo escolar. No se registran en GitHub ni se almacenan en MongoDB.
+const logoDir=fileURLToPath(new URL('../local-assets/logos/',import.meta.url));
+app.use('/api/artist-logos',express.static(logoDir,{
+  index:false,maxAge:'1h',
+  setHeaders(res){res.setHeader('Cross-Origin-Resource-Policy','cross-origin');}
+}));
 function artistForClient(record,req){
   const artist=record?.toObject?record.toObject():{...record};
   const slug=artist.slug;
   if(typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(portraitDir,slug+'.png'))){
     // req.host keeps localhost for desktop or the LAN IPv4 used by physical Android.
     artist.fotoUrl=`${req.protocol}://${req.get('host')}/api/artist-photos/${slug}.png`;
+  }
+  if(typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(logoDir,slug+'.png'))){
+    artist.logoUrl=`${req.protocol}://${req.get('host')}/api/artist-logos/${slug}.png`;
   }
   return artist;
 }
