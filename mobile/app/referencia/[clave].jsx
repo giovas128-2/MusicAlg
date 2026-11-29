@@ -3,7 +3,7 @@ import {View,Text,Image,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowD
 import {router,useLocalSearchParams} from 'expo-router';
 import {request,API_URL} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
-import {Cover,PageTitle,ErrorText,ink} from '../../src/design';
+import {Cover,ArtistLogo,PageTitle,ErrorText,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
 import {useLocalAudio} from '../../src/local-audio';
 
@@ -58,7 +58,12 @@ export default function ReferenceDetail(){
        accessibilityLabel={`Abrir perfil de ${item.artistaId.nombreArtistico}`}
        onPress={()=>router.push({pathname:'/artist/[id]',params:{id:item.artistaId._id}})}
        style={styles.artistCard}>
-       <Cover uri={item.artistaId.fotoUrl} size={62} shape="circle"/>
+       <View style={styles.artistPreview}>
+         <Cover uri={item.artistaId.fotoUrl} size={66} shape="circle"/>
+         {!!item.artistaId.logoUrl&&<View style={styles.artistMiniLogo}>
+           <ArtistLogo uri={item.artistaId.logoUrl} size={43}/>
+         </View>}
+       </View>
        <View style={{flex:1,minWidth:0}}>
          <Text style={styles.artistCardKicker}>PERFIL DEL ARTISTA</Text>
          <Text style={styles.artistCardName}>{item.artistaId.nombreArtistico}</Text>
@@ -110,7 +115,9 @@ const styles=StyleSheet.create({
  playText:{fontSize:13,color:'#00392C',fontWeight:'900'},
  connect:{padding:13,borderRadius:13,marginTop:12,backgroundColor:'#183E38',borderWidth:1,borderColor:'#328470'},
  connectText:{color:c.aqua,fontSize:12,fontWeight:'900'},
- artistCard:{flexDirection:'row',alignItems:'center',gap:13,backgroundColor:'#11322E',borderColor:'#2A7969',borderWidth:1,padding:15,borderRadius:17,marginBottom:18},
+ artistCard:{flexDirection:'row',alignItems:'center',gap:17,backgroundColor:'#11322E',borderColor:'#2A7969',borderWidth:1,padding:15,borderRadius:17,marginBottom:18},
+ artistPreview:{position:'relative',paddingRight:12,paddingBottom:10},
+ artistMiniLogo:{position:'absolute',right:0,bottom:0},
  artistCardKicker:{color:c.aqua,fontWeight:'900',fontSize:10,letterSpacing:1.1},
  artistCardName:{color:c.ink,fontWeight:'900',fontSize:16,marginTop:5},
  artistCardArrow:{color:c.aqua,fontSize:29},
