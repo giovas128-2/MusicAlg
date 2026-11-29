@@ -205,6 +205,12 @@ export default function ArtistDetail(){
    {desktop&&<ArtistSidebar/>}
    <View style={styles.main}>
      <MusicScreen innerMaxWidth={1230} contentContainerStyle={{paddingTop:desktop?18:14}}>
+       <TouchableOpacity accessibilityRole="button" onPress={()=>router.navigate('/(tabs)/search')}
+         style={styles.searchShortcut}>
+         <Text style={styles.searchShortcutIcon}>⌕</Text>
+         <Text style={styles.searchShortcutText}>Buscar artistas, canciones o álbumes en MusicAlg...</Text>
+         <Text style={styles.searchShortcutArrow}>›</Text>
+       </TouchableOpacity>
        <TouchableOpacity accessibilityRole="button" onPress={()=>router.back()} style={styles.back}>
          <Text style={styles.backText}>‹  Volver a explorar</Text>
        </TouchableOpacity>
@@ -366,6 +372,10 @@ const styles=StyleSheet.create({
  sidebarFeature:{flexDirection:'row',alignItems:'center',gap:10,padding:11,borderWidth:1,borderColor:'#214840',borderRadius:15,backgroundColor:'#102C2C'},
  featureIcon:{color:c.aqua,fontSize:25},featureTitle:{color:c.ink,fontSize:12,fontWeight:'900'},
  featureCaption:{color:'#95B9B0',fontSize:10,marginTop:4},featureArrow:{color:c.aqua,fontSize:25},
+ searchShortcut:{minHeight:44,flexDirection:'row',alignItems:'center',gap:11,borderRadius:22,paddingHorizontal:17,backgroundColor:'#12242C',borderColor:'#295451',borderWidth:1,marginBottom:15,maxWidth:570},
+ searchShortcutIcon:{fontSize:25,color:c.aqua},
+ searchShortcutText:{fontSize:12,color:'#A6C7BE',flex:1},
+ searchShortcutArrow:{fontSize:24,color:c.aqua},
  back:{paddingVertical:11,alignSelf:'flex-start',marginBottom:8},
  backText:{fontSize:12,fontWeight:'900',color:c.aqua},
  notice:{fontSize:12,color:'#9EF2DC',backgroundColor:'#124139',borderRadius:9,padding:10,marginBottom:11},
