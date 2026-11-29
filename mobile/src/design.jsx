@@ -17,6 +17,18 @@ export function Cover({uri,size=84,shape='square',index=0,style}){
       <><Image source={fallback} resizeMode="cover" style={[StyleSheet.absoluteFillObject,{opacity:.24}]}/><View style={styles.coverRing}/><Text style={{fontSize:Math.max(18,typeof size==='number'?size*.3:30),color:'#99FFE4',fontWeight:'900'}}>♫</Text></>}
   </View>;
 }
+// Cuadro identificador de artista. Mantiene las proporciones de logos horizontales o verticales.
+export function ArtistLogo({uri,size=86,style}){
+  return <View style={[{
+    width:size,height:size,backgroundColor:'#061416',borderRadius:14,
+    borderWidth:1,borderColor:'#2C6D61',padding:6,overflow:'hidden',
+    alignItems:'center',justifyContent:'center'
+  },style]}>
+    {uri?<Image source={{uri}} resizeMode="contain" style={{width:'100%',height:'100%'}}/>:
+      <Text style={{color:c.aqua,fontSize:25,fontWeight:'900'}}>♫</Text>}
+  </View>;
+}
+
 export function PageTitle({eyebrow,title,subtitle,action,actionLabel}){
   return <View style={styles.pageTitle}>
     {!!eyebrow&&<Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text>}
