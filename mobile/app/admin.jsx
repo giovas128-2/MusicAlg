@@ -5,7 +5,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSession} from '../src/session';
 import {isStaffRole} from '../src/access';
 import {request} from '../src/api';
-import {Cover} from '../src/design';
+import {Cover,ArtistLogo} from '../src/design';
 import {colors as c} from '../src/theme';
 
 const sections=[
@@ -323,9 +323,15 @@ export default function Admin(){
       </Box>}
       <Box>
         <Text style={styles.sectionTitle}>Perfiles de artistas</Text>
-        <Text style={styles.description}>Consulta las fotografías, países, estilos y biografías de los diez artistas de electrónica. El superadministrador puede editar la información desde aquí.</Text>
+        <Text style={styles.description}>Consulta fotos y logos, abre los perfiles interactivos y edita biografías y estilos. Los logos se guardan en backend/local-assets/logos, no en MongoDB.</Text>
         {items.map((artist,i)=><View key={artist._id} style={styles.editorListRow}>
-          <Cover uri={artist.fotoUrl} size={80} shape="circle" index={i}/>
+          <TouchableOpacity accessibilityRole="button"
+            accessibilityLabel={'Abrir perfil de '+artist.nombreArtistico}
+            onPress={()=>router.push({pathname:'/artist/[id]',params:{id:artist._id}})}
+            style={styles.adminArtistImages}>
+            <Cover uri={artist.fotoUrl} size={80} shape="circle" index={i}/>
+            {!!artist.logoUrl&&<ArtistLogo uri={artist.logoUrl} size={70}/>}
+          </TouchableOpacity>
           <View style={{flex:1,minWidth:145}}>
             <Text style={styles.itemTitle}>{artist.nombreArtistico}</Text>
             <Text style={styles.itemDescription}>{artist.pais||'País pendiente'} · {(artist.estilos||[]).join(' / ')||'Sin estilos'}</Text>
@@ -605,6 +611,7 @@ const styles=StyleSheet.create({
   metricIcon:{color:c.aqua,fontSize:24},
   metricValue:{fontSize:34,color:c.ink,fontWeight:'900',letterSpacing:-1},
   metricLabel:{fontSize:12,color:c.muted,fontWeight:'700'},
+  adminArtistImages:{flexDirection:'row',alignItems:'center',gap:8},
   editorListRow:{flexDirection:'row',alignItems:'center',gap:15,flexWrap:'wrap',paddingVertical:15,borderBottomWidth:1,borderColor:'#254C43'},
   editorForm:{borderWidth:1,borderColor:'#276F61',backgroundColor:'#0C2A27',padding:17,borderRadius:16,marginBottom:20},
   albumAdminGrid:{flexDirection:'row',flexWrap:'wrap',gap:13,marginTop:10},

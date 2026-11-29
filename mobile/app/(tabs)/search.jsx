@@ -4,7 +4,7 @@ import {router,useLocalSearchParams} from 'expo-router';
 import {useSession} from '../../src/session';
 import {request} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
-import {PageTitle,Section,SongLine,GenreTile,AlbumTile,Cover,EmptyPanel,ErrorText,Grid,Pill,ink} from '../../src/design';
+import {PageTitle,Section,SongLine,GenreTile,AlbumTile,Cover,ArtistLogo,EmptyPanel,ErrorText,Grid,Pill,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
 import {useLocalAudio} from '../../src/local-audio';
 import LocalAudioSetup from '../../src/local-audio-setup';
@@ -128,9 +128,14 @@ export default function Search(){
       {foundArtists.length?<View style={styles.artistGrid}>{foundArtists.map((a,i)=><TouchableOpacity key={a._id}
         style={styles.artist} accessibilityRole="button" activeOpacity={.8}
         onPress={()=>router.push({pathname:'/artist/[id]',params:{id:a._id}})}>
-        <Cover uri={a.fotoUrl} size={wide?116:88} shape="circle" index={i}/>
+        <View style={styles.artistArtwork}>
+          <Cover uri={a.fotoUrl} size={wide?116:88} shape="circle" index={i}/>
+          {!!a.logoUrl&&<View style={styles.artistLogoOverlay}>
+            <ArtistLogo uri={a.logoUrl} size={wide?62:52}/>
+          </View>}
+        </View>
         <Text style={styles.artistName} numberOfLines={2}>{a.nombreArtistico}</Text>
-        <Text style={styles.artistLabel}>Artista</Text>
+        <Text style={styles.artistLabel}>Ver perfil ›</Text>
       </TouchableOpacity>)}</View>:<EmptyPanel icon="♙" title="Aún no hay perfiles de artistas" description="Cuando se publiquen perfiles, podrás descubrir aquí sus canciones y álbumes."/>}
     </Section>}
     {showAlbums&&(!selected||showElectronicReferences)&&<Section title={term?'Álbumes encontrados':'Explorar álbumes y sencillos'}>
@@ -161,6 +166,8 @@ const styles=StyleSheet.create({
   clear:{padding:9},filters:{flexDirection:'row',flexWrap:'wrap',marginBottom:24,gap:4},
   selected:{alignSelf:'flex-start',padding:10,borderRadius:10,backgroundColor:'#0F4940',marginBottom:19},
   selectedText:{color:c.aqua,fontWeight:'800',fontSize:12},columns:{flexDirection:'row',gap:24},
+  artistArtwork:{position:'relative',marginBottom:15},
+  artistLogoOverlay:{position:'absolute',right:-16,bottom:-12,backgroundColor:'#062422',borderRadius:13},
   column:{flex:1,minWidth:0},artistGrid:{flexDirection:'row',flexWrap:'wrap',gap:17},
   artist:{width:128,alignItems:'center',marginBottom:13},artistName:{color:c.ink,fontWeight:'800',fontSize:13,marginTop:11,textAlign:'center'},
   artistLabel:{color:ink.muted,fontSize:11,marginTop:4}

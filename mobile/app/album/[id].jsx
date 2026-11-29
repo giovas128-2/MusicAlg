@@ -5,7 +5,7 @@ import {useSession} from '../../src/session';
 import {request} from '../../src/api';
 import {useMusicPlayer} from '../../src/player';
 import {MusicScreen} from '../../src/ui';
-import {Cover,Section,SongLine,EmptyPanel,ErrorText,ink} from '../../src/design';
+import {Cover,ArtistLogo,Section,SongLine,EmptyPanel,ErrorText,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
 import {useLocalAudio} from '../../src/local-audio';
 import ReferencePlay from '../../src/reference-play';
@@ -47,8 +47,14 @@ export default function AlbumDetail(){
          <Text style={styles.kicker}>{releaseType.toUpperCase()} · {album.origen==='referencia'?'CATÁLOGO INFORMATIVO':'MUSICALG'}</Text>
          <Text style={styles.title}>{album.nombre}</Text>
          <TouchableOpacity accessibilityRole="button" disabled={!album.artistaId?._id}
+           style={styles.artistIdentity}
+           accessibilityLabel={'Abrir perfil del artista '+(album.artistaId?.nombreArtistico||'')}
            onPress={()=>album.artistaId?._id&&router.push({pathname:'/artist/[id]',params:{id:album.artistaId._id}})}>
-           <Text style={styles.artist}>{album.artistaId?.nombreArtistico||'Artista'}</Text>
+           {!!album.artistaId?.logoUrl&&<ArtistLogo uri={album.artistaId.logoUrl} size={62}/>}
+           <View style={{flex:1,minWidth:0}}>
+             <Text style={styles.artist}>{album.artistaId?.nombreArtistico||'Artista'}</Text>
+             <Text style={styles.artistLink}>Ver su perfil y discografía ›</Text>
+           </View>
          </TouchableOpacity>
          <Text style={styles.meta}>{album.anio||''}{album.anio?' · ':''}{releaseType} · {songs.length+references.length} {songs.length+references.length===1?'canción':'canciones'} del catálogo</Text>
          {!!album.portadaConceptual&&<Text style={styles.coverNote}>✦ Portada conceptual de MusicAlg · No es la carátula oficial</Text>}
@@ -100,7 +106,9 @@ const styles=StyleSheet.create({
  heroInfo:{flex:1,minWidth:0,justifyContent:'center',alignItems:'flex-start'},
  kicker:{fontSize:11,letterSpacing:1.6,fontWeight:'900',color:c.aqua},
  title:{fontSize:30,fontWeight:'900',color:c.ink,letterSpacing:-.5,marginTop:10},
- artist:{color:c.aqua,fontWeight:'850',fontSize:17,marginTop:10},
+ artistIdentity:{flexDirection:'row',alignItems:'center',gap:12,marginTop:10},
+ artist:{color:c.aqua,fontWeight:'850',fontSize:17},
+ artistLink:{color:'#A7D6CB',fontWeight:'800',fontSize:11,marginTop:5},
  meta:{color:ink.muted,fontSize:12,marginTop:12},
  coverNote:{fontSize:11,color:'#A6D9CD',marginTop:11,lineHeight:17},
  description:{color:ink.muted,lineHeight:21,fontSize:12,marginTop:12},
