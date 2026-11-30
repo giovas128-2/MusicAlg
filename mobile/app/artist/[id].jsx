@@ -6,6 +6,7 @@ import {request} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
 import {Cover,ArtistLogo,Section,AlbumTile,SongLine,EmptyPanel,ErrorText,Grid,ink} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import {useShell} from '../../src/shell-context';
 import {useLocalAudio} from '../../src/local-audio';
 import ReferencePlay from '../../src/reference-play';
 
@@ -132,6 +133,7 @@ export default function ArtistDetail(){
  const {id}=useLocalSearchParams();
  const {token,ready}=useSession(),local=useLocalAudio();
  const {width}=useWindowDimensions();
+ const {desktop:shellDesktop}=useShell();
  const [record,setRecord]=useState(null),[allArtists,setAllArtists]=useState([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState('');
  const [notice,setNotice]=useState('');
@@ -202,15 +204,15 @@ export default function ArtistDetail(){
 
  if(ready&&!token)return <Redirect href="/login"/>;
  return <View style={styles.frame}>
-   {desktop&&<ArtistSidebar/>}
+   {desktop&&!shellDesktop&&<ArtistSidebar/>}
    <View style={styles.main}>
      <MusicScreen innerMaxWidth={1230} contentContainerStyle={{paddingTop:desktop?18:14}}>
-       <TouchableOpacity accessibilityRole="button" onPress={()=>router.navigate('/(tabs)/search')}
+       {!shellDesktop&&<TouchableOpacity accessibilityRole="button" onPress={()=>router.navigate('/(tabs)/search')}
          style={styles.searchShortcut}>
          <Text style={styles.searchShortcutIcon}>⌕</Text>
          <Text style={styles.searchShortcutText}>Buscar artistas, canciones o álbumes en MusicAlg...</Text>
          <Text style={styles.searchShortcutArrow}>›</Text>
-       </TouchableOpacity>
+       </TouchableOpacity>}
        <TouchableOpacity accessibilityRole="button" onPress={()=>router.back()} style={styles.back}>
          <Text style={styles.backText}>‹  Volver a explorar</Text>
        </TouchableOpacity>

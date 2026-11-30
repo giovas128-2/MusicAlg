@@ -3,7 +3,8 @@ import {View,Text,TouchableOpacity,ActivityIndicator,StyleSheet} from 'react-nat
 import {router} from 'expo-router';
 import {request} from '../src/api';
 import {MusicScreen} from '../src/ui';
-import {Cover,PageTitle,EmptyPanel,ErrorText,ink} from '../src/design';
+import {Cover,PageTitle,EmptyPanel,ErrorText,Hoverable,ink} from '../src/design';
+import Icon from '../src/icons';
 import {colors as c} from '../src/theme';
 
 // Estas fichas NO son pistas reproducibles: no contienen audio ni portadas sin permiso.
@@ -17,40 +18,41 @@ export default function Electronica(){
    return()=>{active=false;};
  },[]);
  return <MusicScreen innerMaxWidth={1070}>
-   <TouchableOpacity onPress={()=>router.back()} accessibilityRole="button" style={styles.back}>
-     <Text style={styles.backText}>‹  Volver a explorar</Text>
-   </TouchableOpacity>
+   <Hoverable onPress={()=>router.back()} hoverStyle={{opacity:.7}} style={styles.back}>
+     <Icon name="left" size={18} color={c.aqua}/><Text style={styles.backText}>Volver</Text>
+   </Hoverable>
    <PageTitle eyebrow="SELECCIÓN MUSICAL" title="Clásicos de electrónica"
      subtitle="Fichas informativas de artistas y canciones conocidas. El audio no está incluido: solo reproducimos música cuando tenemos autorización."/>
-   <View style={styles.info}><Text style={styles.infoIcon}>♫</Text><Text style={styles.infoText}>
+   <View style={styles.info}><Icon name="wave" size={26} color={c.aqua}/><Text style={styles.infoText}>
      Referencias para organizar el catálogo de MusicAlg. Las portadas originales y las grabaciones necesitan permiso de uso.
    </Text></View>
    <ErrorText message={error}/>
    {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
    <View style={styles.grid}>
-     {entries.map((song,i)=><TouchableOpacity accessibilityRole="button" key={song.clave}
+     {entries.map((song,i)=><Hoverable key={song.clave} accessibilityLabel={`Abrir ficha de ${song.nombre}`}
         onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:song.clave}})}
+        hoverStyle={{backgroundColor:'#10242A',borderColor:'#2A6C65',transform:[{translateY:-4}]}}
         style={styles.card}>
         <Cover size="100%" uri={song.estadoPortada==='autorizada'?song.portadaUrl:song.artistaId?.fotoUrl}
           style={styles.cover} index={i}/>
         <Text numberOfLines={2} style={styles.songTitle}>{song.nombre}</Text>
         <Text numberOfLines={2} style={styles.artist}>{song.artistaNombre}</Text>
         <View style={styles.badge}><Text style={styles.badgeText}>Ficha informativa · sin audio</Text></View>
-       </TouchableOpacity>)}
+       </Hoverable>)}
    </View>
    {!loading&&!entries.length&&!error&&<EmptyPanel title="El catálogo de electrónica está listo para cargar"
      description="Ejecuta la carga inicial de referencias desde el backend. No se descargan canciones ni imágenes de terceros."/>}
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{alignSelf:'flex-start',paddingVertical:10,marginBottom:14},backText:{fontSize:13,fontWeight:'850',color:c.aqua},
- info:{backgroundColor:'#12322D',borderWidth:1,borderColor:'#296957',borderRadius:15,padding:17,flexDirection:'row',gap:13,alignItems:'center',marginBottom:24},
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10,marginBottom:12},backText:{fontSize:13,fontWeight:'850',color:c.aqua},
+ info:{backgroundColor:'rgba(42,242,208,.07)',borderWidth:1,borderColor:'rgba(42,242,208,.28)',borderRadius:18,padding:17,flexDirection:'row',gap:13,alignItems:'center',marginBottom:24},
  infoIcon:{fontSize:26,color:c.aqua},infoText:{flex:1,fontSize:12,color:ink.muted,lineHeight:19},
  grid:{flexDirection:'row',flexWrap:'wrap',gap:15},
- card:{width:'46%',flexGrow:1,maxWidth:240,borderRadius:17,padding:12,backgroundColor:ink.panel,borderColor:ink.border,borderWidth:1},
+ card:{width:'46%',flexGrow:1,maxWidth:240,borderRadius:18,padding:12,backgroundColor:'rgba(14,28,33,.72)',borderColor:'rgba(42,242,208,.1)',borderWidth:1},
  cover:{height:undefined,aspectRatio:1},
  songTitle:{color:c.ink,fontSize:14,fontWeight:'900',marginTop:11},
  artist:{color:ink.muted,fontSize:12,marginTop:5},
- badge:{backgroundColor:'#243735',paddingHorizontal:9,paddingVertical:7,borderRadius:8,marginTop:10},
+ badge:{backgroundColor:'rgba(255,255,255,.06)',paddingHorizontal:9,paddingVertical:7,borderRadius:10,marginTop:10,alignSelf:'flex-start'},
  badgeText:{color:'#AEDBD0',fontSize:10,fontWeight:'800'}
 });

@@ -4,7 +4,9 @@ import {router,useLocalSearchParams} from 'expo-router';
 import {useSession} from '../../src/session';
 import {request} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
-import {PageTitle,Section,SongLine,GenreTile,AlbumTile,Cover,ArtistLogo,EmptyPanel,ErrorText,Grid,Pill,ink} from '../../src/design';
+import {PageTitle,Section,SongLine,GenreTile,AlbumTile,Cover,ArtistLogo,EmptyPanel,ErrorText,Grid,Pill,Hoverable,ink} from '../../src/design';
+import {useShell} from '../../src/shell-context';
+import Icon from '../../src/icons';
 import {colors as c} from '../../src/theme';
 import {useLocalAudio} from '../../src/local-audio';
 import LocalAudioSetup from '../../src/local-audio-setup';
@@ -12,7 +14,8 @@ import ReferencePlay from '../../src/reference-play';
 
 const tabs=['Todo','Canciones','Artistas','Álbumes'];
 export default function Search(){
-  const {genre}=useLocalSearchParams();
+  const {genre,q}=useLocalSearchParams();
+  const {desktop}=useShell();
   const {token}=useSession();
   const localAudio=useLocalAudio();
   const {width}=useWindowDimensions();
@@ -25,6 +28,8 @@ export default function Search(){
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
 
   useEffect(()=>{if(typeof genre==='string')setSelected(genre);},[genre]);
+  // El buscador de la barra superior (escritorio) envía el texto en el parámetro «q».
+  useEffect(()=>{if(typeof q==='string')setQuery(q);},[q]);
   useEffect(()=>{
     if(!token)return;
     let active=true;
@@ -73,13 +78,13 @@ export default function Search(){
   ),[albums,term,selected,showElectronicReferences]);
   const showSongs=tab==='Todo'||tab==='Canciones',showArtists=tab==='Todo'||tab==='Artistas',showAlbums=tab==='Todo'||tab==='Álbumes';
   return <MusicScreen innerMaxWidth={1180}>
-    <PageTitle eyebrow="ENCUENTRA TU SONIDO" title="Explorar música" subtitle="Busca canciones, artistas, álbumes y géneros de MusicAlg."/>
-    <View style={styles.searchBar}><Text style={styles.magnify}>⌕</Text>
+    <PageTitle eyebrow="ENCUENTRA TU SONIDO" title={term?`Resultados para «${query.trim()}»`:'Explorar música'} subtitle={desktop?'Escribe en la barra superior para buscar canciones, artistas, álbumes y géneros.':'Busca canciones, artistas, álbumes y géneros de MusicAlg.'}/>
+    {!desktop&&<View style={styles.searchBar}><Icon name="search" size={22} color={c.aqua}/>
       <TextInput value={query} onChangeText={setQuery} placeholder="¿Qué quieres escuchar hoy?"
         accessibilityLabel="Buscar en MusicAlg" autoCapitalize="none" autoCorrect={false}
         placeholderTextColor={c.muted} style={styles.searchInput}/>
-      {!!query&&<TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={()=>setQuery('')} style={styles.clear}><Text style={{color:c.ink,fontSize:20}}>×</Text></TouchableOpacity>}
-    </View>
+      {!!query&&<TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={()=>setQuery('')} style={styles.clear}><Icon name="close" size={18}/></TouchableOpacity>}
+    </View>}
     {Platform.OS==='web'&&<LocalAudioSetup compact/>}
     <View style={styles.filters}>{tabs.map(t=><Pill key={t} label={t} active={tab===t} onPress={()=>setTab(t)}/>)}</View>
     <ErrorText message={error}/>
@@ -88,7 +93,7 @@ export default function Search(){
       {!genres.length&&<EmptyPanel title="No hay géneros disponibles" description="El catálogo de géneros se mostrará cuando el servidor esté conectado."/>}
     </Section>}
     {!!selected&&<TouchableOpacity onPress={()=>setSelected('')} style={styles.selected} accessibilityRole="button">
-      <Text style={styles.selectedText}>Filtro: {genres.find(g=>g._id===selected)?.nombre||'Género seleccionado'}  ×  Quitar</Text>
+      <Icon name="close" size={14} color={c.aqua}/><Text style={styles.selectedText}>Filtro: {genres.find(g=>g._id===selected)?.nombre||'Género seleccionado'} · Quitar</Text>
     </TouchableOpacity>}
     {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
     {showSongs&&<Section title={term||selected?'Resultados en canciones':'Canciones disponibles'}
@@ -116,7 +121,7 @@ export default function Search(){
             <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · {item.albumId?.nombre||'Electrónica'}</Text>
             <Text style={styles.referenceBadge}>{localAudio.hasFile(item.clave)?'♫  Audio local listo':'Ficha informativa · Conecta tu carpeta'}</Text>
           </View>
-          <Text style={styles.referenceArrow}>›</Text>
+          <Icon name="right" size={20} color={c.aqua}/>
         </TouchableOpacity>
         <ReferencePlay track={item} queue={visibleReferences} compact/>
         </View>)}
@@ -125,8 +130,9 @@ export default function Search(){
         title="No encontramos canciones" description="Prueba otro nombre o género. Las fichas sin audio aparecerán dentro de Electrónica."/>}
     </Section>}
     {showArtists&&(!selected||showElectronicReferences)&&<Section title={term?'Artistas encontrados':'Artistas de MusicAlg'}>
-      {foundArtists.length?<View style={styles.artistGrid}>{foundArtists.map((a,i)=><TouchableOpacity key={a._id}
-        style={styles.artist} accessibilityRole="button" activeOpacity={.8}
+      {foundArtists.length?<View style={styles.artistGrid}>{foundArtists.map((a,i)=><Hoverable key={a._id}
+        style={styles.artist} accessibilityLabel={'Abrir perfil de '+a.nombreArtistico}
+        hoverStyle={{backgroundColor:'rgba(42,242,208,.08)',transform:[{translateY:-4}]}}
         onPress={()=>router.push({pathname:'/artist/[id]',params:{id:a._id}})}>
         <View style={styles.artistArtwork}>
           <Cover uri={a.fotoUrl} size={wide?116:88} shape="circle" index={i}/>
@@ -136,7 +142,7 @@ export default function Search(){
         </View>
         <Text style={styles.artistName} numberOfLines={2}>{a.nombreArtistico}</Text>
         <Text style={styles.artistLabel}>Ver perfil ›</Text>
-      </TouchableOpacity>)}</View>:<EmptyPanel icon="♙" title="Aún no hay perfiles de artistas" description="Cuando se publiquen perfiles, podrás descubrir aquí sus canciones y álbumes."/>}
+      </Hoverable>)}</View>:<EmptyPanel icon="♙" title="Aún no hay perfiles de artistas" description="Cuando se publiquen perfiles, podrás descubrir aquí sus canciones y álbumes."/>}
     </Section>}
     {showAlbums&&(!selected||showElectronicReferences)&&<Section title={term?'Álbumes encontrados':'Explorar álbumes y sencillos'}>
       {foundAlbums.length?<Grid>{foundAlbums.map((album,i)=><AlbumTile key={album._id} album={album} index={i}
@@ -154,21 +160,21 @@ const styles=StyleSheet.create({
   catalogHeading:{fontSize:16,fontWeight:'900',color:c.ink,marginBottom:10},
   references:{marginTop:15},
   referencesInfo:{color:ink.muted,fontSize:12,lineHeight:19,marginBottom:11},
-  referenceEntry:{flexDirection:'row',alignItems:'center',gap:12,borderBottomWidth:1,borderBottomColor:ink.border},
+  referenceEntry:{flexDirection:'row',alignItems:'center',gap:12,borderBottomWidth:1,borderBottomColor:'rgba(42,242,208,.12)'},
   referenceRow:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:12,paddingVertical:11},
   referenceBody:{flex:1,minWidth:0},
   referenceTitle:{color:c.ink,fontSize:14,fontWeight:'850'},
   referenceArtist:{color:ink.muted,fontSize:12,marginTop:5},
   referenceBadge:{color:'#95F5D4',fontSize:10,marginTop:7,fontWeight:'800'},
   referenceArrow:{fontSize:25,color:c.aqua,paddingHorizontal:5},
-  searchBar:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#2C625D',backgroundColor:'#12252A',borderRadius:18,maxWidth:850,paddingHorizontal:16,marginBottom:17,minHeight:57},
+  searchBar:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:'rgba(42,242,208,.3)',backgroundColor:'rgba(255,255,255,.05)',borderRadius:28,maxWidth:850,paddingHorizontal:18,marginBottom:17,minHeight:56},
   magnify:{fontSize:29,color:c.aqua,marginRight:13},searchInput:{flex:1,color:c.ink,fontSize:14,minHeight:54},
   clear:{padding:9},filters:{flexDirection:'row',flexWrap:'wrap',marginBottom:24,gap:4},
-  selected:{alignSelf:'flex-start',padding:10,borderRadius:10,backgroundColor:'#0F4940',marginBottom:19},
+  selected:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:8,paddingVertical:9,paddingHorizontal:14,borderRadius:20,backgroundColor:'rgba(42,242,208,.12)',borderWidth:1,borderColor:'rgba(42,242,208,.35)',marginBottom:19},
   selectedText:{color:c.aqua,fontWeight:'800',fontSize:12},columns:{flexDirection:'row',gap:24},
   artistArtwork:{position:'relative',marginBottom:15},
   artistLogoOverlay:{position:'absolute',right:-16,bottom:-12,backgroundColor:'#062422',borderRadius:13},
   column:{flex:1,minWidth:0},artistGrid:{flexDirection:'row',flexWrap:'wrap',gap:17},
-  artist:{width:128,alignItems:'center',marginBottom:13},artistName:{color:c.ink,fontWeight:'800',fontSize:13,marginTop:11,textAlign:'center'},
+  artist:{width:140,alignItems:'center',marginBottom:13,padding:10,borderRadius:18},artistName:{color:c.ink,fontWeight:'800',fontSize:13,marginTop:11,textAlign:'center'},
   artistLabel:{color:ink.muted,fontSize:11,marginTop:4}
 });

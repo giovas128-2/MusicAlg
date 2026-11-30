@@ -1,12 +1,14 @@
 import React,{useCallback,useState} from 'react';
-import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,Platform,useWindowDimensions} from 'react-native';
+import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,Image,Linking,StyleSheet,Platform,useWindowDimensions} from 'react-native';
+import {LinearGradient} from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
 import {router,useFocusEffect,Redirect} from 'expo-router';
 import {useSession} from '../src/session';
 import {request,API_URL} from '../src/api';
 import {MusicScreen} from '../src/ui';
-import {Cover,PageTitle,Section,Pill,EmptyPanel,ErrorText,ink,duration} from '../src/design';
-import {colors as c} from '../src/theme';
+import {Cover,PageTitle,Section,Pill,EmptyPanel,ErrorText,Hoverable,GradientButton,OutlineButton,IconButton,Badge,ink,duration} from '../src/design';
+import Icon from '../src/icons';
+import {colors as c,gradients} from '../src/theme';
 
 const types=[['cancion','Canción'],['instrumental','Instrumental'],['remix','Remix'],['en_vivo','En vivo']];
 const ratings=[['todo_publico','Todo público'],['explicita','Explícita']];
@@ -21,6 +23,7 @@ export default function MyMusic(){
  const [status,setStatus]=useState('Todas'),[editing,setEditing]=useState(null),[form,setForm]=useState(initial);
  const [file,setFile]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [qrSong,setQrSong]=useState(null),[qrFailed,setQrFailed]=useState(false);
  const set=(key,value)=>setForm(s=>({...s,[key]:value}));
  const load=useCallback(()=>{
    if(!token||user?.rol!=='usuario')return;
@@ -102,10 +105,12 @@ export default function MyMusic(){
    Publicadas:songs.filter(s=>s.estado==='publicada').length,Desactivadas:songs.filter(s=>s.estado==='desactivada').length};
  return <MusicScreen innerMaxWidth={1210}>
    <PageTitle eyebrow="TU ESTUDIO MUSICAL" title="Mis canciones" subtitle="Gestiona tus obras originales y consulta su estado de publicación."/>
-   <View style={styles.summary}><View style={styles.summaryIcon}><Text style={{fontSize:28,color:c.aqua}}>♫</Text></View>
-     <View style={{flex:1}}><Text style={styles.summaryTitle}>Tu espacio de creación</Text>
-       <Text style={styles.summarySub}>Solo podrás enviar música que sea tuya o que estés autorizado a distribuir.</Text></View>
-     <TouchableOpacity onPress={clear} style={styles.addNew} accessibilityRole="button"><Text style={styles.addNewText}>＋ Nueva canción</Text></TouchableOpacity>
+   <View style={styles.summary}>
+     <LinearGradient pointerEvents="none" colors={['rgba(42,242,208,.2)','rgba(42,242,208,.02)']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+     <LinearGradient colors={gradients.aqua} style={styles.summaryIcon}><Icon name="music" size={26} color="#00302A"/></LinearGradient>
+     <View style={{flex:1,minWidth:200}}><Text style={styles.summaryTitle}>Tu espacio de creación</Text>
+       <Text style={styles.summarySub}>Sube tu música original: un administrador la revisa antes de publicarla y, una vez publicada, recibe su código QR para compartirla. Solo puedes editar tus propias canciones.</Text></View>
+     <GradientButton icon="plus" onPress={clear}>Nueva canción</GradientButton>
    </View>
    <ErrorText message={error}/>{!!notice&&<View style={styles.success}><Text style={styles.successText}>{notice}</Text></View>}
    <View style={[styles.columns,desktop&&styles.columnsDesktop]}>
@@ -113,22 +118,43 @@ export default function MyMusic(){
        <Section title="Tu catálogo" subtitle={`${songs.length} canciones registradas`}>
          <View style={styles.filters}>{statuses.map(t=><Pill key={t} label={`${t} (${counts[t]})`} active={status===t} onPress={()=>setStatus(t)}/>)}</View>
          {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:20}}/>}
-         {shown.map((song,i)=><TouchableOpacity accessibilityRole="button" key={song._id} onPress={()=>edit(song)}
+         {shown.map((song,i)=><Hoverable key={song._id} onPress={()=>edit(song)} accessibilityLabel={`Editar ${song.nombre}`}
+           hoverStyle={{borderColor:'rgba(42,242,208,.5)',backgroundColor:'rgba(42,242,208,.06)'}}
            style={[styles.songCard,editing===song._id&&{borderColor:c.aqua}]}>
            <Cover uri={song.portadaUrl} size={57} index={i}/>
            <View style={{flex:1,minWidth:0}}><Text style={styles.songTitle} numberOfLines={1}>{song.nombre}</Text>
              <Text style={styles.songMeta} numberOfLines={1}>{song.artistaNombre} · {duration(song.duracion)}</Text>
              <View style={[styles.status,{backgroundColor:song.estado==='publicada'?'#153D36':'#3B3028'}]}>
                <Text style={[styles.statusText,{color:song.estado==='publicada'?'#82F5D2':'#F8C69B'}]}>
-                 {song.estado==='publicada'?'✓ Publicada':song.estado==='pendiente'?'◷ Pendiente':'Desactivada'}
+                 {song.estado==='publicada'?'✓ Publicada':song.estado==='pendiente'?'◷ Pendiente de aprobación':'Desactivada'}
                </Text>
              </View>
-           </View><Text style={styles.editArrow}>›</Text>
-         </TouchableOpacity>)}
+           </View>
+           <IconButton name="qr" size={40} iconSize={19} active={qrSong?._id===song._id} label={`Ver código QR de ${song.nombre}`}
+             onPress={()=>{setQrSong(qrSong?._id===song._id?null:song);setQrFailed(false);}}/>
+           <Icon name="edit" size={18} color="#6FB0A5"/>
+         </Hoverable>)}
          {!loading&&!shown.length&&<EmptyPanel title="No hay canciones en esta sección" description="Sube tu primera canción o cambia el filtro para consultar tu catálogo."/>}
        </Section>
      </View>
      <View style={[styles.editor,desktop&&{flex:1.15}]}>
+       {!!qrSong&&<View style={styles.qrCard}>
+         <LinearGradient pointerEvents="none" colors={['rgba(42,242,208,.16)','rgba(42,242,208,0)']} style={StyleSheet.absoluteFill}/>
+         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+           <Badge>Código QR</Badge><IconButton name="close" size={34} iconSize={16} label="Cerrar QR" onPress={()=>setQrSong(null)}/>
+         </View>
+         <Text style={styles.qrTitle} numberOfLines={2}>{qrSong.nombre}</Text>
+         {qrSong.estado==='publicada'&&!qrFailed?<>
+           <View style={styles.qrFrame}><Image source={{uri:`${API_URL}/songs/${qrSong._id}/qr.png`}} style={styles.qrImage} onError={()=>setQrFailed(true)} accessibilityLabel={`QR de ${qrSong.nombre}`}/></View>
+           <Text style={styles.qrHint}>Quien lo escanee abre tu canción en MusicAlg (debe iniciar sesión para escucharla).</Text>
+           <OutlineButton small icon="download" onPress={()=>Linking.openURL(`${API_URL}/songs/${qrSong._id}/qr.png`)}>Abrir / guardar imagen del QR</OutlineButton>
+         </>:<View style={styles.qrWait}>
+           <Icon name="qr" size={54} color="#2B6F66" stroke={1.4}/>
+           <Text style={styles.qrHint}>{qrSong.estado==='publicada'
+             ?'El código QR no está disponible todavía: falta configurar la URL pública de la app (PUBLIC_APP_URL) en el backend.'
+             :qrSong.estado==='pendiente'?'Tu código QR se activará en cuanto un administrador apruebe esta canción.':'Esta canción está desactivada, por eso su código QR no está disponible.'}</Text>
+         </View>}
+       </View>}
        <View style={styles.formCard}>
          <Text style={styles.formTitle}>{editing?'Editar canción':'Subir una canción'}</Text>
          <Text style={styles.formSub}>{editing?'Actualiza los datos de esta publicación.':'Completa los datos de tu audio para enviarlo a revisión.'}</Text>
@@ -146,22 +172,20 @@ export default function MyMusic(){
          {!editing&&<>
            {input('duracion','Duración en segundos *','Ej. 180',{numeric:true})}
            {input('licencia','Derechos / licencia *','Soy el autor de la obra y del audio.')}
-           <TouchableOpacity onPress={pick} accessibilityRole="button" style={styles.fileButton}>
-             <Text style={styles.fileIcon}>↑</Text><View style={{flex:1,minWidth:0}}>
+           <Hoverable onPress={pick} hoverStyle={{backgroundColor:'rgba(42,242,208,.12)'}} style={styles.fileButton}>
+             <Icon name="upload" size={28} color={c.aqua}/><View style={{flex:1,minWidth:0}}>
                <Text style={styles.fileTitle}>{file?'✓ '+file.name:'Seleccionar archivo de audio'}</Text>
                <Text style={styles.fileSub}>MP3, WAV, M4A u OGG · Máximo 25 MB</Text>
              </View>
-           </TouchableOpacity>
+           </Hoverable>
            <TouchableOpacity onPress={()=>setConfirmed(!confirmed)} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} style={styles.confirm}>
              <View style={[styles.check,confirmed&&styles.checked]}><Text style={{color:confirmed?'#003D30':c.aqua,fontWeight:'900'}}>{confirmed?'✓':''}</Text></View>
              <Text style={styles.confirmText}>Confirmo que poseo los derechos o la autorización para distribuir esta grabación.</Text>
            </TouchableOpacity>
          </>}
          <View style={styles.formActions}>
-           {!!editing&&<TouchableOpacity onPress={clear} style={styles.cancel}><Text style={styles.cancelText}>Cancelar edición</Text></TouchableOpacity>}
-           <TouchableOpacity disabled={busy} onPress={save} style={[styles.send,busy&&{opacity:.55}]}>
-             <Text style={styles.sendText}>{busy?'Guardando…':editing?'Guardar cambios  →':'Enviar para revisión  →'}</Text>
-           </TouchableOpacity>
+           {!!editing&&<OutlineButton onPress={clear}>Cancelar edición</OutlineButton>}
+           <GradientButton disabled={busy} onPress={save}>{busy?'Guardando…':editing?'Guardar cambios':'Enviar para revisión'}</GradientButton>
          </View>
        </View>
      </View>
@@ -169,17 +193,21 @@ export default function MyMusic(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- summary:{flexDirection:'row',alignItems:'center',gap:14,flexWrap:'wrap',backgroundColor:'#102D2C',borderWidth:1,borderColor:'#2C7B68',padding:17,borderRadius:19,marginBottom:24},
- summaryIcon:{width:56,height:56,backgroundColor:'#174D42',borderRadius:14,alignItems:'center',justifyContent:'center'},
+ summary:{flexDirection:'row',alignItems:'center',gap:16,flexWrap:'wrap',backgroundColor:'#08191B',borderWidth:1,borderColor:'rgba(42,242,208,.3)',padding:20,borderRadius:24,marginBottom:24,overflow:'hidden'},
+ summaryIcon:{width:58,height:58,borderRadius:16,alignItems:'center',justifyContent:'center'},
  summaryTitle:{fontWeight:'900',fontSize:17,color:c.ink},summarySub:{fontSize:12,color:ink.muted,lineHeight:18,marginTop:6},
  addNew:{paddingVertical:12,paddingHorizontal:17,backgroundColor:c.aqua,borderRadius:13},addNewText:{color:'#002D27',fontWeight:'900',fontSize:12},
  columns:{gap:23},columnsDesktop:{flexDirection:'row',alignItems:'flex-start'},catalog:{minWidth:0},editor:{minWidth:0},
  filters:{flexDirection:'row',flexWrap:'wrap',gap:5,marginBottom:17},
- songCard:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:ink.border,backgroundColor:ink.panel,padding:12,borderRadius:15,marginBottom:10},
+ songCard:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:'rgba(42,242,208,.14)',backgroundColor:'rgba(14,28,33,.72)',padding:12,borderRadius:18,marginBottom:10},
  songTitle:{color:c.ink,fontWeight:'900',fontSize:14},songMeta:{color:ink.muted,fontSize:11,marginTop:5},
  status:{alignSelf:'flex-start',borderRadius:12,paddingVertical:4,paddingHorizontal:9,marginTop:7},
  statusText:{fontSize:10,fontWeight:'850'},editArrow:{fontSize:24,color:c.aqua},
- formCard:{borderRadius:20,borderWidth:1,borderColor:ink.border,backgroundColor:ink.panel,padding:22},
+ formCard:{borderRadius:24,borderWidth:1,borderColor:'rgba(42,242,208,.2)',backgroundColor:'rgba(9,22,26,.92)',padding:24},
+ qrCard:{borderRadius:24,borderWidth:1,borderColor:'rgba(42,242,208,.35)',backgroundColor:'#08191B',padding:22,marginBottom:18,overflow:'hidden',alignItems:'center',gap:14},
+ qrTitle:{color:c.ink,fontWeight:'900',fontSize:19,textAlign:'center'},
+ qrFrame:{padding:12,borderRadius:18,backgroundColor:'#FFFFFF'},qrImage:{width:200,height:200,backgroundColor:'#FFFFFF',borderRadius:8},
+ qrHint:{color:ink.muted,fontSize:12.5,lineHeight:20,textAlign:'center',maxWidth:380},qrWait:{alignItems:'center',gap:12,paddingVertical:10},
  formTitle:{fontSize:21,fontWeight:'900',color:c.ink},formSub:{fontSize:12,color:ink.muted,lineHeight:20,marginTop:7,marginBottom:21},
  coverArea:{flexDirection:'row',alignItems:'center',gap:15,padding:14,backgroundColor:'#122E2E',borderRadius:16,marginBottom:17},
  coverTitle:{color:c.ink,fontSize:13,fontWeight:'900'},coverSub:{color:ink.muted,fontSize:11,lineHeight:18,marginTop:5},

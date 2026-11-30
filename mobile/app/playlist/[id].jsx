@@ -1,14 +1,18 @@
 import React,{useCallback,useState} from 'react';
-import {View,Text,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
+import {View,Text,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
 import {router,useLocalSearchParams,Redirect,useFocusEffect} from 'expo-router';
 import {useSession} from '../../src/session';
 import {request} from '../../src/api';
 import {useMusicPlayer} from '../../src/player';
+import {useLibrary} from '../../src/library';
 import {MusicScreen} from '../../src/ui';
-import {Cover,Section,SongLine,EmptyPanel,ErrorText,ink} from '../../src/design';
+import {Cover,Hero,Section,SongLine,EmptyPanel,ErrorText,Hoverable,GradientButton,OutlineButton,Badge,ink,duration} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import Icon from '../../src/icons';
+
 export default function PlaylistDetail(){
  const {id}=useLocalSearchParams(),{token,ready}=useSession(),{playSong}=useMusicPlayer(),{width}=useWindowDimensions();
+ const {reload:reloadLibrary}=useLibrary();
  const [playlist,setPlaylist]=useState(null),[available,setAvailable]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[adding,setAdding]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const load=useCallback(()=>{if(!token||typeof id!=='string')return;let active=true;setLoading(true);
    Promise.all([request(`/me/playlists/${encodeURIComponent(id)}`,{token}),request('/songs?limit=50',{token})])
@@ -19,52 +23,49 @@ export default function PlaylistDetail(){
  useFocusEffect(load);
  if(ready&&!token)return <Redirect href="/login"/>;
  const songs=playlist?.canciones||[],ids=new Set(songs.map(x=>String(x._id)));
- async function play(){if(!songs.length)return;try{await playSong(songs[0],songs);router.push('/player')}catch(e){setError(e.message)}}
+ const total=songs.reduce((sum,s)=>sum+(Number(s.duracion)||0),0);
+ async function play(){if(!songs.length)return;try{await playSong(songs[0],songs)}catch(e){setError(e.message)}}
+ async function shuffle(){if(!songs.length)return;const pick=songs[Math.floor(Math.random()*songs.length)];try{await playSong(pick,songs)}catch(e){setError(e.message)}}
  async function add(song){
    if(!playlist||busy)return;setBusy(true);setError('');setNotice('');
    try{await request(`/me/playlists/${playlist._id}/songs/${song._id}`,{token,method:'POST'});
-      const current=await request(`/me/playlists/${playlist._id}`,{token});setPlaylist(current.playlist);setNotice('Canción añadida a la playlist.');
+      const current=await request(`/me/playlists/${playlist._id}`,{token});setPlaylist(current.playlist);setNotice('Canción añadida a la playlist.');reloadLibrary();
    }catch(e){setError(e.message)}finally{setBusy(false)}
  }
+ const wide=width>=720;
  return <MusicScreen innerMaxWidth={1030}>
-   <TouchableOpacity onPress={()=>router.back()} style={{marginBottom:18}}><Text style={styles.back}>‹  Mi biblioteca</Text></TouchableOpacity>
+   <Hoverable onPress={()=>router.back()} hoverStyle={{opacity:.7}} style={styles.back}><Icon name="left" size={18} color={c.aqua}/><Text style={styles.backText}>Mi biblioteca</Text></Hoverable>
    {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:25}}/>}<ErrorText message={error}/>
    {!!notice&&<Text style={styles.notice}>{notice}</Text>}
    {!!playlist&&<>
-    <View style={[styles.hero,width>=720&&styles.wide]}>
-      <Cover size={width>=720?176:155}/>
-      <View style={{flex:1,minWidth:0}}><Text style={styles.eyebrow}>TU PLAYLIST</Text>
-        <Text style={styles.title}>{playlist.nombre}</Text>
-        {!!playlist.descripcion&&<Text style={styles.desc}>{playlist.descripcion}</Text>}
-        <Text style={styles.meta}>{songs.length} canciones</Text>
-        <View style={styles.actions}>
-          <TouchableOpacity onPress={play} disabled={!songs.length} style={[styles.button,!songs.length&&{opacity:.5}]}><Text style={styles.buttonText}>▶  Reproducir</Text></TouchableOpacity>
-          <TouchableOpacity onPress={()=>setAdding(!adding)} style={styles.secondary}><Text style={styles.secondaryText}>{adding?'Cerrar':'＋ Agregar canciones'}</Text></TouchableOpacity>
-        </View>
+    <Hero wide={wide} tint={1} eyebrow="Tu playlist" title={playlist.nombre} subtitle={playlist.descripcion}
+      cover={<Cover size={wide?200:170} uri={songs[0]?.portadaUrl} index={2} style={{borderRadius:18}}/>}
+      meta={`${songs.length} canciones${total?' · '+Math.max(1,Math.round(total/60))+' min':''}`}>
+      <View style={styles.actions}>
+        <GradientButton icon="play" disabled={!songs.length} onPress={play}>Reproducir</GradientButton>
+        <OutlineButton icon="shuffle" disabled={!songs.length} onPress={shuffle}>Aleatorio</OutlineButton>
+        <OutlineButton icon={adding?'close':'plus'} onPress={()=>setAdding(!adding)}>{adding?'Cerrar':'Agregar canciones'}</OutlineButton>
       </View>
-    </View>
+    </Hero>
     {adding&&<Section title="Agrega música a tu playlist" subtitle="Elige canciones publicadas en MusicAlg">
       {available.filter(s=>!ids.has(String(s._id))).map((s,i)=><View key={s._id} style={styles.addRow}>
+        <Cover uri={s.portadaUrl} size={44} index={i}/>
         <View style={{flex:1,minWidth:0}}><Text style={styles.rowTitle} numberOfLines={1}>{s.nombre}</Text><Text style={styles.rowMeta}>{s.artistaNombre}</Text></View>
-        <TouchableOpacity disabled={busy} style={styles.addBtn} onPress={()=>add(s)} accessibilityRole="button"><Text style={styles.addBtnText}>＋ Añadir</Text></TouchableOpacity>
+        <OutlineButton small icon="plus" disabled={busy} onPress={()=>add(s)}>Añadir</OutlineButton>
       </View>)}
       {!available.some(s=>!ids.has(String(s._id)))&&<EmptyPanel title="No hay más canciones por agregar" description="Cuando se publiquen nuevas canciones, aparecerán aquí."/>}
     </Section>}
     <Section title="Canciones de esta playlist">
-      {songs.length?songs.map((s,i)=><SongLine key={s._id} song={s} index={i} queue={songs} onError={setError}/>):
-        <EmptyPanel icon="♫" title="Tu playlist está vacía" description="Agrega canciones para comenzar a escucharla." button="＋ Agregar canciones" onPress={()=>setAdding(true)}/>}
+      {songs.length?songs.map((s,i)=><SongLine key={s._id} song={s} index={i} numbered queue={songs} onError={setError}/>):
+        <EmptyPanel icon="♫" title="Tu playlist está vacía" description="Agrega canciones para comenzar a escucharla." button="Agregar canciones" onPress={()=>setAdding(true)}/>}
     </Section>
    </>}
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{color:c.aqua,fontWeight:'800'},hero:{borderRadius:21,padding:24,borderWidth:1,borderColor:ink.border,backgroundColor:'#112829',marginBottom:27,gap:19,alignItems:'center'},
- wide:{flexDirection:'row',alignItems:'center'},eyebrow:{color:c.aqua,fontWeight:'900',fontSize:10,letterSpacing:1.8},
- title:{color:c.ink,fontWeight:'900',fontSize:29,marginTop:7},desc:{color:ink.muted,fontSize:13,lineHeight:19,marginTop:8},
- meta:{color:ink.muted,fontSize:12,marginTop:11},actions:{flexDirection:'row',gap:9,marginTop:18,flexWrap:'wrap'},
- button:{backgroundColor:c.aqua,borderRadius:12,paddingVertical:13,paddingHorizontal:17},buttonText:{color:'#002D27',fontWeight:'900',fontSize:12},
- secondary:{borderRadius:12,padding:13,borderWidth:1,borderColor:ink.border},secondaryText:{color:c.aqua,fontWeight:'850',fontSize:12},
- addRow:{flexDirection:'row',alignItems:'center',gap:15,paddingVertical:11,borderBottomColor:ink.border,borderBottomWidth:1},
- rowTitle:{color:c.ink,fontWeight:'850'},rowMeta:{color:ink.muted,fontSize:12,marginTop:4},addBtn:{padding:10,backgroundColor:'#17483F',borderRadius:10},
- addBtnText:{color:c.aqua,fontSize:12,fontWeight:'900'},notice:{color:c.aqua,marginBottom:12,fontWeight:'850'}
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
+ actions:{flexDirection:'row',gap:12,marginTop:20,flexWrap:'wrap'},
+ addRow:{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:10,borderBottomColor:'rgba(42,242,208,.1)',borderBottomWidth:1},
+ rowTitle:{color:c.ink,fontWeight:'850'},rowMeta:{color:ink.muted,fontSize:12,marginTop:4},
+ notice:{color:c.aqua,marginBottom:12,fontWeight:'850'}
 });

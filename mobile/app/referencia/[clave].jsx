@@ -3,7 +3,8 @@ import {View,Text,Image,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowD
 import {router,useLocalSearchParams} from 'expo-router';
 import {request,API_URL} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
-import {Cover,ArtistLogo,PageTitle,ErrorText,ink} from '../../src/design';
+import {Cover,ArtistLogo,PageTitle,ErrorText,Hoverable,GradientButton,OutlineButton,ink} from '../../src/design';
+import Icon from '../../src/icons';
 import {colors as c} from '../../src/theme';
 import {useLocalAudio} from '../../src/local-audio';
 
@@ -23,9 +24,9 @@ export default function ReferenceDetail(){
  const qrUrl=item?`${API_URL}/referencias/electronica/${encodeURIComponent(item.clave)}/qr.png`:null;
  const localReady=item&&local.hasFile(item.clave);
  return <MusicScreen innerMaxWidth={870}>
-   <TouchableOpacity accessibilityRole="button" onPress={()=>router.back()} style={styles.back}>
-     <Text style={{color:c.aqua,fontWeight:'900'}}>‹  Volver a electrónica</Text>
-   </TouchableOpacity>
+   <Hoverable onPress={()=>router.back()} hoverStyle={{opacity:.7}} style={styles.back}>
+     <Icon name="left" size={18} color={c.aqua}/><Text style={{color:c.aqua,fontWeight:'900'}}>Volver</Text>
+   </Hoverable>
    <PageTitle eyebrow="CATÁLOGO MUSICAL" title="Ficha de canción"
      subtitle="Ficha del catálogo y reproducción de prueba con archivos de tu laptop, sin publicar audio."/>
    {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:30}}/>}
@@ -44,14 +45,10 @@ export default function ReferenceDetail(){
              {localReady?'♫  MP3 local conectado':'Ficha informativa · Sin audio publicado'}
            </Text>
          </View>
-         {!!localReady&&<TouchableOpacity accessibilityRole="button" style={styles.play}
-            onPress={()=>{if(local.playTrack(item))router.push('/player-local')}}>
-           <Text style={styles.playText}>▶  Reproducir en MusicAlg</Text>
-         </TouchableOpacity>}
-         {!localReady&&Platform.OS==='web'&&<TouchableOpacity accessibilityRole="button"
-            onPress={()=>router.push('/(tabs)/search')} style={styles.connect}>
-           <Text style={styles.connectText}>♫  Conectar carpeta demo-audio</Text>
-         </TouchableOpacity>}
+         {!!localReady&&<GradientButton icon="play" style={{marginTop:16,alignSelf:'flex-start'}}
+            onPress={()=>{local.playTrack(item)}}>Reproducir en MusicAlg</GradientButton>}
+         {!localReady&&Platform.OS==='web'&&<OutlineButton icon="music" style={{marginTop:16,alignSelf:'flex-start'}}
+            onPress={()=>router.push('/(tabs)/search')}>Conectar carpeta demo-audio</OutlineButton>}
        </View>
      </View>
      {!!item.artistaId?._id&&<TouchableOpacity accessibilityRole="button"

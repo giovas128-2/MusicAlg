@@ -49,7 +49,9 @@ const albumSchema = new Schema({
   origen: { type:String,enum:['propio','referencia'],default:'propio' },
   tipo: { type:String,enum:['album','ep','sencillo'],default:'album' },
   anio: Number,
-  portadaUrl: String, fechaLanzamiento: Date, descripcion: String
+  portadaUrl: String, fechaLanzamiento: Date, descripcion: String,
+  // Borrado lógico: los álbumes desactivados no se muestran a los oyentes.
+  estado: { type: String, enum: ['activo','desactivado'], default: 'activo' }
 }, standard);
 export const Album = model('Album', albumSchema, 'albumes');
 

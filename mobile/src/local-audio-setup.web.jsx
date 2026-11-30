@@ -2,12 +2,13 @@ import React from 'react';
 import {View,Text,StyleSheet} from 'react-native';
 import {useLocalAudio} from './local-audio';
 import {colors as c} from './theme';
+import Icon from './icons';
 
 export default function LocalAudioSetup({compact=false}){
   const player=useLocalAudio();
   return <View style={[styles.panel,compact&&styles.small]}>
     <View style={styles.header}>
-      <Text style={styles.note}>♫</Text>
+      <View style={styles.noteBox}><Icon name="wave" size={22} color={c.aqua}/></View>
       <View style={{flex:1,minWidth:0}}>
         <Text style={styles.title}>{player.count?'Tu biblioteca local está conectada':'Activa tus canciones en esta laptop'}</Text>
         <Text style={styles.subtitle}>{player.count
@@ -16,12 +17,15 @@ export default function LocalAudioSetup({compact=false}){
       </View>
       {!!player.count&&<View style={styles.counter}><Text style={styles.counterText}>{player.count}/{player.catalog.length}</Text></View>}
     </View>
-    <Text style={styles.label}>Seleccionar carpeta backend/local-assets/demo-audio</Text>
-    <input type="file" webkitdirectory="" directory="" multiple
-      aria-label="Seleccionar la carpeta demo-audio de la laptop" disabled={!player.catalog.length}
-      onChange={e=>{player.selectFiles(e.target.files);e.target.value='';}}
-      style={{width:'100%',boxSizing:'border-box',padding:9,borderRadius:10,
-        background:'#122F2D',border:'1px solid #387566',color:'#E7FFF8',fontSize:12}}/>
+    <Text style={styles.label}>Carpeta backend/local-assets/demo-audio</Text>
+    <label style={{display:'inline-flex',alignItems:'center',gap:10,padding:'11px 22px',borderRadius:24,
+      background:'linear-gradient(135deg,#6BFFE9,#1DE0C3)',color:'#00322B',fontWeight:800,fontSize:13,
+      cursor:player.catalog.length?'pointer':'not-allowed',opacity:player.catalog.length?1:.5,alignSelf:'flex-start'}}>
+      {player.count?'Cambiar carpeta':'Seleccionar carpeta'}
+      <input type="file" webkitdirectory="" directory="" multiple style={{display:'none'}}
+        aria-label="Seleccionar la carpeta demo-audio de la laptop" disabled={!player.catalog.length}
+        onChange={e=>{player.selectFiles(e.target.files);e.target.value='';}}/>
+    </label>
     {player.error?<Text style={styles.error}>{player.error}</Text>:null}
     {player.notice?<Text style={styles.notice}>{player.notice}</Text>:null}
     {!compact&&<Text style={styles.tip}>Si el navegador pide autorización, acepta leer la carpeta local. No subimos archivos a GitHub, MongoDB ni Backblaze. Al recargar la página será necesario volver a elegirla.</Text>}
@@ -42,13 +46,13 @@ export default function LocalAudioSetup({compact=false}){
   </View>;
 }
 const styles=StyleSheet.create({
-  panel:{backgroundColor:'#102A29',borderWidth:1,borderColor:'#327D6B',borderRadius:17,padding:16,marginBottom:22},
+  panel:{backgroundColor:'rgba(14,28,33,.72)',borderWidth:1,borderColor:'rgba(42,242,208,.25)',borderRadius:20,padding:18,marginBottom:22},
   small:{padding:12,marginBottom:16},
   header:{flexDirection:'row',alignItems:'center',gap:13,marginBottom:13},
-  note:{color:c.aqua,fontSize:29},
+  noteBox:{width:44,height:44,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(42,242,208,.1)',borderWidth:1,borderColor:'rgba(42,242,208,.25)'},
   title:{color:c.ink,fontSize:15,fontWeight:'900'},
   subtitle:{color:'#ACD4CC',fontSize:12,marginTop:4,lineHeight:18},
-  counter:{paddingHorizontal:10,paddingVertical:7,borderRadius:10,backgroundColor:'#16644F'},
+  counter:{paddingHorizontal:10,paddingVertical:7,borderRadius:12,backgroundColor:'rgba(42,242,208,.15)'},
   counterText:{fontSize:13,color:'#A6FFE4',fontWeight:'900'},
   label:{fontSize:11,fontWeight:'800',color:'#8FEAD6',marginBottom:7},
   error:{marginTop:10,color:'#FFC2C2',fontSize:12},

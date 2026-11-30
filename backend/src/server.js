@@ -80,7 +80,7 @@ function schemaCheck(schema,data){const result=schema.safeParse(data);if(!result
 const registerSchema = z.object({nombre:z.string().trim().min(2).max(100),correo:z.email().transform(x=>x.trim().toLowerCase()),password:z.string().min(10).max(128)});
 const loginSchema = z.object({correo:z.email().transform(x=>x.trim().toLowerCase()),password:z.string().min(1)});
 const songSchema = z.object({nombre:z.string().trim().min(1).max(200),artistaNombre:z.string().trim().min(1).max(100),generoId:z.string().min(1),duracion:z.coerce.number().int().min(1).max(86400),tipo:z.enum(['cancion','instrumental','remix','en_vivo']).default('cancion'),clasificacion:z.enum(['todo_publico','explicita']).default('todo_publico'),licencia:z.string().trim().min(3),derechosConfirmados:z.union([z.literal('true'),z.literal(true)])});
-const permissions = new Set(['songs:delete','songs:review','genres:manage','employees:manage','users:manage','stats:view']);
+const permissions = new Set(['songs:delete','songs:edit','songs:review','artists:manage','albums:manage','genres:manage','employees:manage','users:manage','stats:view']);
 function token(user){return jwt.sign({ sub:String(user._id) },process.env.JWT_SECRET,{expiresIn:'12h'});}
 async function auth(req,res,next){
   try {
@@ -97,6 +97,14 @@ function can(code){return asyncRoute(async(req,res,next)=>{
   if(!['administrador','empleado'].includes(req.user.rol))return res.status(403).json({error:'Sin permisos.'});
   const staff=await Empleado.findOne({usuarioId:req.user._id,estado:'activo'});
   if(!staff?.permisos.includes(code))return res.status(403).json({error:`Se requiere el permiso ${code}.`});
+  next();
+});}
+// Permite el acceso si el personal tiene AL MENOS uno de los permisos indicados (solo lectura/listados).
+function canAny(...codes){return asyncRoute(async(req,res,next)=>{
+  if(req.user.rol==='superadmin')return next();
+  if(!['administrador','empleado'].includes(req.user.rol))return res.status(403).json({error:'Sin permisos.'});
+  const staff=await Empleado.findOne({usuarioId:req.user._id,estado:'activo'});
+  if(!codes.some(code=>staff?.permisos.includes(code)))return res.status(403).json({error:'No tienes permiso para esta sección.'});
   next();
 });}
 function onlyListener(req,res,next){if(req.user.rol!=='usuario') return res.status(403).json({error:'Solo usuarios musicales pueden crear o editar canciones.'}); next();}
@@ -143,14 +151,14 @@ app.get('/api/artists/:id',auth,asyncRoute(async(req,res)=>{
   const artist=await Artista.findOne({_id:asId(req.params.id),estado:'activo'}).lean();
   if(!artist)fail('Artista no encontrado.',404);
   const [albums,songs,references]=await Promise.all([
-    Album.find({artistaId:artist._id}).sort({anio:-1,nombre:1}).select('nombre portadaUrl descripcion fechaLanzamiento slug anio tipo origen').lean(),
+    Album.find({artistaId:artist._id,estado:{$ne:'desactivado'}}).sort({anio:-1,nombre:1}).select('nombre portadaUrl descripcion fechaLanzamiento slug anio tipo origen').lean(),
     Cancion.find({artistaId:artist._id,estado:'publicada'}).select('-audioKey').populate('generoId','nombre').sort({createdAt:-1}).limit(50).lean(),
     ReferenciaMusical.find({artistaId:artist._id}).select('clave nombre artistaNombre genero estadoAudio albumId album anio').sort({nombre:1}).limit(100).lean()
   ]);
   res.json({artist:artistForClient(artist,req),albums:albums.map(a=>albumForClient(a,req)),songs,references});
 }));
 app.get('/api/albums',auth,asyncRoute(async(req,res)=>{
-  const albums=await Album.find().sort({anio:-1,fechaLanzamiento:-1,createdAt:-1})
+  const albums=await Album.find({estado:{$ne:'desactivado'}}).sort({anio:-1,fechaLanzamiento:-1,createdAt:-1})
     .populate('artistaId','nombreArtistico fotoUrl slug').limit(100).lean();
   res.json(albums.map(album=>({
     ...albumForClient(album,req),
@@ -158,7 +166,7 @@ app.get('/api/albums',auth,asyncRoute(async(req,res)=>{
   })));
 }));
 app.get('/api/albums/:id',auth,asyncRoute(async(req,res)=>{
-  const album=await Album.findById(asId(req.params.id))
+  const album=await Album.findOne({_id:asId(req.params.id),estado:{$ne:'desactivado'}})
     .populate('artistaId','nombreArtistico fotoUrl slug pais estilos').lean();
   if(!album)fail('Álbum no encontrado.',404);
   const [songs,references]=await Promise.all([
@@ -326,54 +334,124 @@ app.post('/api/me/playlists/:id/songs/:songId',auth,asyncRoute(async(req,res)=>{
 // Las fichas informativas son un catálogo distinto del audio publicado.
 // Lectura para personal autorizado a ver estadísticas; carga inicial solo superadmin.
 // Edición del catálogo escolar: únicamente superadmin puede cambiar datos.
-const artistEditSchema=z.object({
+// ---------- Artistas y álbumes: ver, crear, editar y desactivar (borrado lógico) ----------
+const artistFields={
+  nombreArtistico:z.string().trim().min(2).max(100),
   descripcion:z.string().trim().max(1500),
   pais:z.string().trim().max(80),
   estilos:z.array(z.string().trim().min(1).max(40)).max(6)
+};
+const artistCreateSchema=z.object({
+  nombreArtistico:artistFields.nombreArtistico,
+  descripcion:artistFields.descripcion.default(''),
+  pais:artistFields.pais.default(''),
+  estilos:artistFields.estilos.default([])
 }).strict();
-const albumEditSchema=z.object({
-  nombre:z.string().trim().min(1).max(200),
+const artistEditSchema=z.object(artistFields).partial().strict().refine(x=>Object.keys(x).length>0,'No hay cambios.');
+const albumFields={
+  nombre:z.string().trim().min(1).max(150),
   descripcion:z.string().trim().max(1500),
   tipo:z.enum(['album','ep','sencillo']),
   anio:z.coerce.number().int().min(1900).max(new Date().getFullYear()+1)
+};
+const albumCreateSchema=z.object({
+  nombre:albumFields.nombre,tipo:albumFields.tipo.default('album'),anio:albumFields.anio,
+  descripcion:albumFields.descripcion.default(''),artistaId:z.string().min(1)
 }).strict();
+const albumEditSchema=z.object({...albumFields,artistaId:z.string().min(1)}).partial().strict().refine(x=>Object.keys(x).length>0,'No hay cambios.');
 function requireSuperadmin(req){
-  if(req.user.rol!=='superadmin')fail('Solo el superadministrador puede editar perfiles y lanzamientos.',403);
+  if(req.user.rol!=='superadmin')fail('Esta acción requiere ser superadministrador.',403);
 }
-app.get('/api/admin/artists',auth,can('stats:view'),asyncRoute(async(req,res)=>{
-  const artists=await Artista.find({slug:{$in:[
-    'alan-walker','avicii','calvin-harris','daft-punk','david-guetta',
-    'marshmello','martin-garrix','swedish-house-mafia','tiesto','zedd'
-  ]}}).select('nombreArtistico slug descripcion pais estilos fotoUrl').sort({nombreArtistico:1}).lean();
+function slugify(text){
+  return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'artista';
+}
+async function uniqueArtistSlug(name){
+  const base=slugify(name);let slug=base,n=2;
+  while(await Artista.exists({slug}))slug=`${base}-${n++}`;
+  return slug;
+}
+app.get('/api/admin/artists',auth,canAny('artists:manage','stats:view'),asyncRoute(async(req,res)=>{
+  const artists=await Artista.find().select('nombreArtistico slug descripcion pais estilos fotoUrl estado')
+    .sort({nombreArtistico:1}).limit(300).lean();
   res.set('Cache-Control','no-store').json(artists.map(item=>artistForClient(item,req)));
 }));
-app.patch('/api/admin/artists/:id',auth,asyncRoute(async(req,res)=>{
-  requireSuperadmin(req);
+app.post('/api/admin/artists',auth,can('artists:manage'),asyncRoute(async(req,res)=>{
+  const fields=schemaCheck(artistCreateSchema,req.body);
+  const artist=await Artista.create({...fields,slug:await uniqueArtistSlug(fields.nombreArtistico),estado:'activo'});
+  await audit(req.user,'crear','artistas',artist._id);
+  res.status(201).json({ok:true,artist:artistForClient(artist,req)});
+}));
+app.patch('/api/admin/artists/:id',auth,can('artists:manage'),asyncRoute(async(req,res)=>{
   const fields=schemaCheck(artistEditSchema,req.body);
-  const artist=await Artista.findOne({
-    _id:asId(req.params.id),
-    slug:{$in:[
-      'alan-walker','avicii','calvin-harris','daft-punk','david-guetta',
-      'marshmello','martin-garrix','swedish-house-mafia','tiesto','zedd'
-    ]}
-  });
-  if(!artist)fail('Artista del catálogo escolar no encontrado.',404);
+  const artist=await Artista.findById(asId(req.params.id));
+  if(!artist)fail('Artista no encontrado.',404);
   Object.assign(artist,fields);
   await artist.save();
+  // Mantener el nombre mostrado en las canciones y fichas ligadas al artista.
+  if(fields.nombreArtistico){
+    await Promise.all([
+      Cancion.updateMany({artistaId:artist._id},{$set:{artistaNombre:artist.nombreArtistico}}),
+      ReferenciaMusical.updateMany({artistaId:artist._id},{$set:{artistaNombre:artist.nombreArtistico}})
+    ]);
+  }
   await audit(req.user,'editar','artistas',artist._id);
   res.set('Cache-Control','no-store').json({ok:true,artist:artistForClient(artist,req)});
 }));
-app.patch('/api/admin/albums/:id',auth,asyncRoute(async(req,res)=>{
-  requireSuperadmin(req);
+// Borrado lógico: el perfil deja de mostrarse, pero se conservan canciones y álbumes.
+app.delete('/api/admin/artists/:id',auth,can('artists:manage'),asyncRoute(async(req,res)=>{
+  const artist=await Artista.findByIdAndUpdate(asId(req.params.id),{estado:'suspendido'},{new:true});
+  if(!artist)fail('Artista no encontrado.',404);
+  await audit(req.user,'desactivar','artistas',artist._id);
+  res.json({ok:true,mensaje:'Artista desactivado; se conserva su historial.'});
+}));
+app.patch('/api/admin/artists/:id/restore',auth,can('artists:manage'),asyncRoute(async(req,res)=>{
+  const artist=await Artista.findByIdAndUpdate(asId(req.params.id),{estado:'activo'},{new:true});
+  if(!artist)fail('Artista no encontrado.',404);
+  await audit(req.user,'restaurar','artistas',artist._id);
+  res.json({ok:true});
+}));
+
+app.get('/api/admin/albums',auth,canAny('albums:manage','stats:view'),asyncRoute(async(req,res)=>{
+  const albums=await Album.find().sort({anio:-1,createdAt:-1})
+    .populate('artistaId','nombreArtistico fotoUrl slug').limit(300).lean();
+  res.set('Cache-Control','no-store').json(albums.map(album=>({
+    ...albumForClient(album,req),
+    artistaId:album.artistaId?artistForClient(album.artistaId,req):null
+  })));
+}));
+app.post('/api/admin/albums',auth,can('albums:manage'),asyncRoute(async(req,res)=>{
+  const fields=schemaCheck(albumCreateSchema,req.body);
+  if(!await Artista.exists({_id:asId(fields.artistaId)}))fail('El artista no existe.',400);
+  const album=await Album.create({...fields,origen:'propio',estado:'activo'});
+  await audit(req.user,'crear','albumes',album._id);
+  res.status(201).json({ok:true,album:albumForClient(album,req)});
+}));
+app.patch('/api/admin/albums/:id',auth,can('albums:manage'),asyncRoute(async(req,res)=>{
   const fields=schemaCheck(albumEditSchema,req.body);
-  const album=await Album.findOne({_id:asId(req.params.id),origen:'referencia'});
-  if(!album)fail('Solo se pueden editar lanzamientos informativos.',404);
+  if(fields.artistaId&&!await Artista.exists({_id:asId(fields.artistaId)}))fail('El artista no existe.',400);
+  const album=await Album.findById(asId(req.params.id));
+  if(!album)fail('Álbum no encontrado.',404);
   Object.assign(album,fields);
   await album.save();
-  // Mantener coherentes las fichas enlazadas si se edita un lanzamiento.
-  await ReferenciaMusical.updateMany({albumId:album._id},{$set:{album:fields.nombre,anio:fields.anio}});
+  // Mantener coherentes las fichas enlazadas si se edita un lanzamiento informativo.
+  if(album.origen==='referencia'&&(fields.nombre||fields.anio)){
+    await ReferenciaMusical.updateMany({albumId:album._id},{$set:{album:album.nombre,anio:album.anio}});
+  }
   await audit(req.user,'editar','albumes',album._id);
   res.set('Cache-Control','no-store').json({ok:true,album:albumForClient(album,req)});
+}));
+app.delete('/api/admin/albums/:id',auth,can('albums:manage'),asyncRoute(async(req,res)=>{
+  const album=await Album.findByIdAndUpdate(asId(req.params.id),{estado:'desactivado'},{new:true});
+  if(!album)fail('Álbum no encontrado.',404);
+  await audit(req.user,'desactivar','albumes',album._id);
+  res.json({ok:true,mensaje:'Álbum desactivado; se conservan sus canciones.'});
+}));
+app.patch('/api/admin/albums/:id/restore',auth,can('albums:manage'),asyncRoute(async(req,res)=>{
+  const album=await Album.findByIdAndUpdate(asId(req.params.id),{estado:'activo'},{new:true});
+  if(!album)fail('Álbum no encontrado.',404);
+  await audit(req.user,'restaurar','albumes',album._id);
+  res.json({ok:true});
 }));
 app.get('/api/admin/references',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
   const entries=await ReferenciaMusical.find({genero:'Electrónica'})
@@ -437,14 +515,14 @@ app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
     actividad:actividad.map(a=>({id:String(a._id),accion:a.accion,modulo:a.modulo,usuario:a.usuarioId?.nombre||'Sistema',fecha:a.createdAt}))
   });
 }));
-app.get('/api/admin/songs',auth,can('songs:delete'),asyncRoute(async(req,res)=>{
+app.get('/api/admin/songs',auth,canAny('songs:delete','songs:edit','songs:review'),asyncRoute(async(req,res)=>{
   const status=String(req.query.estado||'');const where=status?{estado:status}:{};
   const songs=await Cancion.find(where).select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre');
   res.json(songs.map(presentSong));
 }));
 // Catálogo unificado solo para la VISTA administrativa; los registros de referencia
 // no adquieren audio, estado de publicación ni permisos para reproducirse.
-app.get('/api/admin/catalog',auth,can('songs:delete'),asyncRoute(async(_req,res)=>{
+app.get('/api/admin/catalog',auth,canAny('songs:delete','songs:edit','songs:review'),asyncRoute(async(_req,res)=>{
   const [songs,references]=await Promise.all([
     Cancion.find().select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre'),
     ReferenciaMusical.find().select('clave nombre artistaNombre genero album estadoAudio estadoPortada qrCodigo').sort({artistaNombre:1,nombre:1}).limit(100).lean()
@@ -466,7 +544,7 @@ async function createSong(req,res){
     qrCodigo:randomBytes(7).toString('hex')
   });
   if(process.env.PUBLIC_APP_URL){
-    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${process.env.PUBLIC_APP_URL.replace(/\/$/,'')}/s/${song.qrCodigo}`});
+    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${process.env.PUBLIC_APP_URL.replace(/\/$/,'')}/song/${song._id}`});
   }
   await Solicitud.create({usuarioId:req.user._id,cancionId:song._id});
   await audit(req.user,'solicitar','canciones',song._id);
@@ -560,6 +638,34 @@ app.delete('/api/admin/songs/:id',auth,can('songs:delete'),asyncRoute(async(req,
   if(!song)fail('Canción no encontrada.',404);
   await audit(req.user,'desactivar','canciones',song._id);
   res.json({ok:true,mensaje:'Canción desactivada; se conservan los históricos.'});
+}));
+// El administrador edita los DATOS de cualquier canción; nunca el audio ni el propietario.
+const adminSongEditSchema=z.object({
+  nombre:z.string().trim().min(1).max(200),
+  artistaNombre:z.string().trim().min(1).max(100),
+  generoId:z.string().min(1),
+  tipo:z.enum(['cancion','instrumental','remix','en_vivo']),
+  clasificacion:z.enum(['todo_publico','explicita'])
+}).partial().strict().refine(x=>Object.keys(x).length>0,'No hay cambios.');
+app.patch('/api/admin/songs/:id',auth,can('songs:edit'),asyncRoute(async(req,res)=>{
+  const data=schemaCheck(adminSongEditSchema,req.body);
+  if(data.generoId&&!(await Genero.exists({_id:asId(data.generoId),activo:true})))fail('Género no disponible.');
+  const song=await Cancion.findById(asId(req.params.id));
+  if(!song)fail('Canción no encontrada.',404);
+  Object.assign(song,data);
+  await song.save();
+  await audit(req.user,'editar','canciones',song._id);
+  res.json({song:presentSong(song)});
+}));
+// Restaurar: respeta la revisión. Si la canción nunca fue aprobada vuelve a «pendiente».
+app.patch('/api/admin/songs/:id/restore',auth,can('songs:delete'),asyncRoute(async(req,res)=>{
+  const song=await Cancion.findOne({_id:asId(req.params.id),estado:'desactivada'});
+  if(!song)fail('Canción desactivada no encontrada.',404);
+  const request=await Solicitud.findOne({cancionId:song._id});
+  song.estado=(!request||request.estado==='aprobada')?'publicada':'pendiente';
+  await song.save();
+  await audit(req.user,'restaurar','canciones',song._id);
+  res.json({ok:true,estado:song.estado});
 }));
 app.post('/api/admin/employees',auth,can('employees:manage'),asyncRoute(async(req,res)=>{
   // Solo el superadmin crea cuentas con privilegios en esta etapa.

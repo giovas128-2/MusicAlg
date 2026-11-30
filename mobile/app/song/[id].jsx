@@ -1,83 +1,78 @@
 import React,{useEffect,useState} from 'react';
-import {View,Text,Image,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
+import {View,Text,Image,ActivityIndicator,StyleSheet,Platform,useWindowDimensions} from 'react-native';
 import {router,useLocalSearchParams,Redirect} from 'expo-router';
+import {LinearGradient} from 'expo-linear-gradient';
 import {useSession} from '../../src/session';
 import {request,API_URL} from '../../src/api';
 import {useMusicPlayer} from '../../src/player';
+import {useLibrary} from '../../src/library';
 import {MusicScreen} from '../../src/ui';
-import {Cover,Section,EmptyPanel,ErrorText,ink,duration} from '../../src/design';
+import {Cover,Hero,Section,EmptyPanel,ErrorText,Hoverable,GradientButton,IconButton,OutlineButton,Badge,ink,duration} from '../../src/design';
 import {colors as c} from '../../src/theme';
+import Icon from '../../src/icons';
+
 export default function SongDetail(){
- const {id}=useLocalSearchParams(),{token,ready}=useSession(),{playSong}=useMusicPlayer(),{width}=useWindowDimensions();
+ const {id}=useLocalSearchParams(),{token,ready}=useSession(),{playSong,song:current,status,toggle}=useMusicPlayer(),{width}=useWindowDimensions();
+ const {favorites,toggleFavorite,openPicker}=useLibrary();
  const [qrDisponible,setQrDisponible]=useState(false);
- const [song,setSong]=useState(null),[saved,setSaved]=useState(false),[playlists,setPlaylists]=useState([]),[addOpen,setAddOpen]=useState(false);
- const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [song,setSong]=useState(null);
+ const [loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{if(!token||typeof id!=='string')return;let active=true;setLoading(true);
-   Promise.allSettled([request(`/songs/${encodeURIComponent(id)}`,{token}),request('/me/favorites',{token}),request('/me/playlists',{token})])
-     .then(r=>{if(!active)return;
-       if(r[0].status==='fulfilled'){setSong(r[0].value.song);setQrDisponible(!!r[0].value.qrDisponible);}else setError(r[0].reason?.message||'No se pudo cargar la canción.');
-       if(r[1].status==='fulfilled')setSaved(r[1].value.some(s=>String(s._id)===String(id)));
-       if(r[2].status==='fulfilled')setPlaylists(r[2].value||[]);
-     }).finally(()=>{if(active)setLoading(false)});
+   request(`/songs/${encodeURIComponent(id)}`,{token})
+     .then(r=>{if(!active)return;setSong(r.song);setQrDisponible(!!r.qrDisponible);})
+     .catch(e=>{if(active)setError(e.message||'No se pudo cargar la canción.');})
+     .finally(()=>{if(active)setLoading(false)});
    return()=>{active=false;};
  },[id,token]);
- if(ready&&!token)return <Redirect href="/login"/>;
- async function play(){if(!song)return;try{await playSong(song);router.push('/player')}catch(e){setError(e.message)}}
- async function favorite(){
-   try{await request(`/me/favorites/${song._id}`,{token,method:saved?'DELETE':'PUT'});setSaved(!saved)}
-   catch(e){setError(e.message)}
- }
- async function add(p){
-   try{await request(`/me/playlists/${p._id}/songs/${song._id}`,{token,method:'POST'});setNotice('Canción añadida a '+p.nombre+'.');setAddOpen(false)}
-   catch(e){setError(e.message)}
- }
+ // Quien llega desde un código QR sin sesión inicia sesión y vuelve a esta canción.
+ if(ready&&!token)return <Redirect href={{pathname:'/login',params:{next:`/song/${id}`}}}/>;
+ const isCurrent=song&&current&&String(current._id)===String(song._id);
+ const playing=isCurrent&&!!status?.playing;
+ async function play(){if(!song)return;if(isCurrent){toggle();return;}try{await playSong(song)}catch(e){setError(e.message)}}
+ const wide=width>=700;
+ const saved=song&&favorites.has(String(song._id));
  return <MusicScreen innerMaxWidth={980}>
-   <TouchableOpacity onPress={()=>router.back()} style={{marginBottom:19}}><Text style={{color:c.aqua,fontWeight:'900'}}>‹  Volver</Text></TouchableOpacity>
+   <Hoverable onPress={()=>router.canGoBack()?router.back():router.replace('/(tabs)')} hoverStyle={{opacity:.7}} style={styles.back}>
+     <Icon name="left" size={18} color={c.aqua}/><Text style={styles.backText}>Volver</Text></Hoverable>
    {loading&&<ActivityIndicator color={c.aqua} style={{marginTop:35}}/>}<ErrorText message={error}/>
-   {!!notice&&<Text style={styles.notice}>{notice}</Text>}
    {!!song&&<>
-     <View style={[styles.hero,width>=700&&styles.wide]}>
-       <Cover uri={song.portadaUrl} size={width>=700?235:205}/>
+     <Hero wide={wide} tint={0} eyebrow="Canción · MusicAlg" title={song.nombre} subtitle={song.artistaNombre}
+       cover={<Cover uri={song.portadaUrl} size={wide?230:200} style={{borderRadius:18}}/>}
+       meta={`${song.generoId?.nombre||'Música'} · ${duration(song.duracion)}${song.clasificacion==='explicita'?' · Explícita':''}${song.reproducciones?' · '+song.reproducciones+' reproducciones':''}`}>
+       <View style={styles.actions}>
+         <GradientButton icon={playing?'pause':'play'} onPress={play}>{playing?'Pausar':'Escuchar ahora'}</GradientButton>
+         <IconButton name="heart" size={50} iconSize={21} active={saved} label={saved?'Quitar de favoritos':'Añadir a favoritos'} onPress={()=>toggleFavorite(song)}/>
+         <IconButton name="plus" size={50} iconSize={21} label="Añadir a una playlist" onPress={()=>openPicker(song)}/>
+       </View>
+     </Hero>
+     <View style={[styles.qrCard,wide&&{flexDirection:'row',alignItems:'center',gap:28}]}>
+       <LinearGradient pointerEvents="none" colors={['rgba(42,242,208,.14)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+       <View style={styles.qrFrame}>
+         {qrDisponible?<Image style={styles.qrImage} source={{uri:`${API_URL}/songs/${song._id}/qr.png`}} accessibilityLabel={`Código QR de ${song.nombre}`}/>:
+           <View style={[styles.qrImage,{alignItems:'center',justifyContent:'center',backgroundColor:'#0B1A1D'}]}><Icon name="qr" size={70} color="#2B6F66" stroke={1.4}/></View>}
+       </View>
        <View style={{flex:1,minWidth:0}}>
-         <Text style={styles.kicker}>CANCIÓN · MUSICALG</Text><Text style={styles.title}>{song.nombre}</Text>
-         <Text style={styles.artist}>{song.artistaNombre}</Text>
-         <Text style={styles.meta}>{song.generoId?.nombre||'Música'} · {duration(song.duracion)}{song.clasificacion==='explicita'?' · Explícita':''}</Text>
-         <View style={styles.actions}>
-           <TouchableOpacity onPress={play} style={styles.mainButton}><Text style={styles.mainButtonText}>▶  Escuchar ahora</Text></TouchableOpacity>
-           <TouchableOpacity onPress={favorite} style={styles.smallButton}><Text style={styles.smallIcon}>{saved?'♥':'♡'}</Text></TouchableOpacity>
-           <TouchableOpacity onPress={()=>setAddOpen(!addOpen)} style={styles.smallButton}><Text style={styles.smallIcon}>＋</Text></TouchableOpacity>
-         </View>
+         <Badge>Código QR</Badge>
+         <Text style={styles.qrTitle}>Comparte esta canción</Text>
+         <Text style={styles.qrCaption}>{qrDisponible
+           ?'Escanea el código para abrir esta canción en MusicAlg. Quien lo escanee debe iniciar sesión para escucharla.'
+           :'El código QR estará disponible cuando se configure la URL pública de MusicAlg (PUBLIC_APP_URL) en el backend.'}</Text>
        </View>
      </View>
-     {addOpen&&<Section title="Guardar en playlist">{playlists.map(p=><TouchableOpacity key={p._id} onPress={()=>add(p)} style={styles.option}>
-       <Text style={styles.optionText}>♬  {p.nombre}</Text><Text style={{color:c.aqua,fontSize:22}}>＋</Text>
-     </TouchableOpacity>)}{!playlists.length&&<EmptyPanel title="Aún no tienes playlists" description="Crea una en tu biblioteca para añadir esta canción."
-       button="Ir a Biblioteca" onPress={()=>router.push('/(tabs)/library')}/>}</Section>}
-     <View style={styles.qrCard}>
-       <Text style={styles.qrTitle}>QR de esta canción</Text>
-       {qrDisponible?<View style={styles.qrArea}>
-         <Image style={styles.qrImage} source={{uri:`${API_URL}/songs/${song._id}/qr.png`}}/>
-         <Text style={styles.qrCaption}>Escanéalo para abrir esta canción en MusicAlg. La reproducción requiere iniciar sesión.</Text>
-       </View>:<Text style={styles.qrCaption}>Disponible cuando configuremos una URL pública de MusicAlg en el backend.</Text>}
-     </View>
-     {!!song.artistaId&&<TouchableOpacity onPress={()=>router.push({pathname:'/artist/[id]',params:{id:String(song.artistaId)}})}
-       style={styles.artistLink}><Text style={styles.artistLinkText}>Ver perfil del artista  ›</Text></TouchableOpacity>}
+     {!!song.artistaId&&<Hoverable onPress={()=>router.push({pathname:'/artist/[id]',params:{id:String(song.artistaId._id||song.artistaId)}})}
+       hoverStyle={{borderColor:c.aqua}} style={styles.artistLink}><Icon name="mic" size={20} color={c.aqua}/>
+       <Text style={styles.artistLinkText}>Ver perfil del artista</Text><View style={{flex:1}}/><Icon name="right" size={20} color={c.aqua}/></Hoverable>}
    </>}
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- qrCard:{padding:19,borderRadius:17,backgroundColor:ink.panel,borderWidth:1,borderColor:ink.border,marginVertical:20},
- qrTitle:{fontWeight:'900',color:c.ink,fontSize:17,marginBottom:13},
- qrArea:{alignItems:'center',gap:11},qrImage:{width:198,height:198,backgroundColor:'#FFFFFF',borderRadius:11},
- qrCaption:{color:ink.muted,fontSize:12,lineHeight:19,textAlign:'center'},
- hero:{borderWidth:1,borderColor:ink.border,backgroundColor:'#102326',borderRadius:23,padding:24,gap:22,alignItems:'center',marginBottom:25},
- wide:{flexDirection:'row'},kicker:{fontSize:10,color:c.aqua,letterSpacing:2,fontWeight:'900'},
- title:{fontSize:31,color:c.ink,fontWeight:'900',marginTop:10},artist:{fontSize:16,color:c.aqua,fontWeight:'800',marginTop:9},
- meta:{fontSize:12,color:ink.muted,marginTop:12},actions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10,marginTop:20},
- mainButton:{backgroundColor:c.aqua,borderRadius:13,paddingHorizontal:18,paddingVertical:14},mainButtonText:{color:'#002B25',fontWeight:'900'},
- smallButton:{width:48,height:48,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:'#21433D',borderWidth:1,borderColor:'#357D69'},
- smallIcon:{fontSize:25,color:c.aqua},option:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',padding:15,backgroundColor:ink.panel,borderBottomWidth:1,borderColor:ink.border},
- optionText:{fontWeight:'800',color:c.ink},notice:{color:c.aqua,fontWeight:'800',marginBottom:16},
- artistLink:{padding:17,backgroundColor:ink.panel,borderRadius:15,borderWidth:1,borderColor:ink.border},
- artistLinkText:{color:c.aqua,fontWeight:'900'}
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
+ actions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:12,marginTop:20},
+ qrCard:{padding:24,borderRadius:24,backgroundColor:'#08191B',borderWidth:1,borderColor:'rgba(42,242,208,.25)',marginBottom:18,overflow:'hidden',gap:20,alignItems:'center'},
+ qrFrame:{padding:12,borderRadius:18,backgroundColor:'#FFFFFF',...(Platform.OS==='web'?{boxShadow:'0 14px 40px rgba(0,0,0,.5), 0 0 40px rgba(42,242,208,.18)'}:{elevation:8})},
+ qrImage:{width:190,height:190,backgroundColor:'#FFFFFF',borderRadius:8},
+ qrTitle:{fontWeight:'900',color:c.ink,fontSize:22,marginTop:12},
+ qrCaption:{color:ink.muted,fontSize:13,lineHeight:21,marginTop:8,maxWidth:520},
+ artistLink:{flexDirection:'row',alignItems:'center',gap:12,padding:18,backgroundColor:'rgba(14,28,33,.72)',borderRadius:18,borderWidth:1,borderColor:'rgba(42,242,208,.16)'},
+ artistLinkText:{color:c.ink,fontWeight:'900',fontSize:14}
 });

@@ -4,14 +4,16 @@ import {router,Redirect} from 'expo-router';
 import {useSession} from '../src/session';
 import {useLocalAudio} from '../src/local-audio';
 import {MusicScreen} from '../src/ui';
-import {Cover,EmptyPanel,Section,duration,ink} from '../src/design';
+import {Cover,EmptyPanel,Section,Hoverable,IconButton,PlayFab,Equalizer,duration,ink} from '../src/design';
+import Slider from '../src/slider';
+import Icon from '../src/icons';
 import {colors as c} from '../src/theme';
 
-function Touch({children,onPress,selected=false,important=false}){
- return <TouchableOpacity accessibilityRole="button" onPress={onPress}
-   style={[styles.touch,selected&&styles.touchSelected,important&&styles.touchMain]}>
-   <Text style={[styles.touchText,important&&{color:'#002B26'}]}>{children}</Text>
- </TouchableOpacity>;
+function Touch({children,onPress,selected=false}){
+ return <Hoverable onPress={onPress} hoverStyle={{borderColor:c.aqua,backgroundColor:'rgba(42,242,208,.1)'}}
+   style={[styles.touch,selected&&styles.touchSelected]}>
+   <Text style={styles.touchText}>{children}</Text>
+ </Hoverable>;
 }
 export default function LocalPlayerPage(){
  const {token,ready,user}=useSession(),player=useLocalAudio();
@@ -32,10 +34,11 @@ export default function LocalPlayerPage(){
    if(Number.isFinite(x))player.seek(length*Math.max(0,Math.min(1,x/Math.max(1,barWidth))));
  }
  return <MusicScreen innerMaxWidth={1080}>
-   <TouchableOpacity onPress={()=>router.back()} accessibilityRole="button" style={styles.back}>
-     <Text style={styles.backText}>⌄  Volver a MusicAlg</Text>
-   </TouchableOpacity>
-   <Text style={styles.eyebrow}>♫  REPRODUCIENDO EN TU LAPTOP · DEMO LOCAL</Text>
+   <Hoverable onPress={()=>router.back()} hoverStyle={{opacity:.7}} style={styles.back}>
+     <Icon name="down" size={18} color={c.aqua}/><Text style={styles.backText}>Volver a MusicAlg</Text>
+   </Hoverable>
+   <View style={{flexDirection:'row',alignItems:'center',gap:9,marginBottom:14}}>{player.status.playing?<Equalizer size={13}/>:<Icon name="music" size={13} color={c.aqua}/>}
+     <Text style={styles.eyebrow}>REPRODUCIENDO EN TU LAPTOP · DEMO LOCAL</Text></View>
    <View style={[styles.hero,wide&&styles.heroWide]}>
      <View style={[styles.art,{width:wide?390:'100%',maxWidth:390}]}>
        <Cover uri={song.albumId?.portadaUrl||song.artistaId?.fotoUrl} size="100%"
@@ -46,16 +49,14 @@ export default function LocalPlayerPage(){
        <Text style={styles.artist}>{song.artistaNombre}</Text>
        <Text style={styles.album}>{song.albumId?.nombre||song.album||'Electrónica'}</Text>
        <View style={styles.tag}><Text style={styles.tagText}>Archivo MP3 local · No publicado</Text></View>
-       <TouchableOpacity accessibilityRole="adjustable" accessibilityLabel="Cambiar posición de reproducción"
-         onLayout={e=>setBarWidth(e.nativeEvent.layout.width)} onPress={onSeek}
-         style={styles.track}><View style={[styles.progress,{width:`${progress}%`}]}/></TouchableOpacity>
+       <Slider value={time} max={length} height={7} label="Cambiar posición de reproducción" onChange={x=>player.seek(x*length)}/>
        <View style={styles.timeRow}><Text style={styles.time}>{duration(time)}</Text><Text style={styles.time}>{duration(length)}</Text></View>
        <View style={styles.controls}>
-         <Touch selected={player.shuffle} onPress={()=>player.setShuffle(!player.shuffle)}>⇄</Touch>
-         <Touch onPress={player.previous}>Ⅰ◀</Touch>
-         <Touch important onPress={player.toggle}>{player.status.playing?'Ⅱ':'▶'}</Touch>
-         <Touch onPress={player.next}>▶Ⅰ</Touch>
-         <Touch selected={player.loop} onPress={()=>player.setLoop(!player.loop)}>↻</Touch>
+         <IconButton name="shuffle" size={46} iconSize={20} active={player.shuffle} onPress={()=>player.setShuffle(!player.shuffle)} label="Aleatorio"/>
+         <IconButton name="prev" size={54} iconSize={26} onPress={player.previous} label="Anterior"/>
+         <PlayFab size={76} playing={player.status.playing} onPress={player.toggle}/>
+         <IconButton name="next" size={54} iconSize={26} onPress={player.next} label="Siguiente"/>
+         <IconButton name="repeat" size={46} iconSize={20} active={player.loop} onPress={()=>player.setLoop(!player.loop)} label="Repetir"/>
        </View>
        <Text style={styles.info}>La reproducción continúa mientras exploras MusicAlg. Los MP3 se quedan en tu computadora y no forman parte de las canciones publicadas.</Text>
        {!!player.error&&<Text style={styles.error}>{player.error}</Text>}
@@ -67,9 +68,9 @@ export default function LocalPlayerPage(){
      </View>
    </View>
    <Section title="A continuación" subtitle={`${items.length} canciones conectadas a esta cola local`}>
-     {items.map((item,i)=><TouchableOpacity key={item.clave}
+     {items.map((item,i)=><Hoverable key={item.clave}
        onPress={()=>player.playTrack(item,items)}
-       accessibilityRole="button"
+       hoverStyle={{backgroundColor:'rgba(42,242,208,.07)'}}
        style={[styles.queueRow,item.clave===song.clave&&styles.current]}>
        <Text style={styles.index}>{i+1}</Text>
        <Cover size={49} uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl}/>
@@ -77,8 +78,8 @@ export default function LocalPlayerPage(){
          <Text numberOfLines={1} style={[styles.queueTitle,item.clave===song.clave&&{color:c.aqua}]}>{item.nombre}</Text>
          <Text numberOfLines={1} style={styles.queueArtist}>{item.artistaNombre}</Text>
        </View>
-       <Text style={{color:c.aqua,fontWeight:'900',fontSize:17}}>{item.clave===song.clave&&player.status.playing?'♫':'▶'}</Text>
-     </TouchableOpacity>)}
+       {item.clave===song.clave&&player.status.playing?<Equalizer size={16}/>:<Icon name="play" size={16} color={c.aqua}/>}
+     </Hoverable>)}
    </Section>
  </MusicScreen>;
 }

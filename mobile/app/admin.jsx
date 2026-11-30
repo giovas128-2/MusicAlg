@@ -1,18 +1,21 @@
 import React,{useEffect,useState} from 'react';
-import {View,Text,TextInput,TouchableOpacity,ScrollView,ActivityIndicator,StyleSheet,Platform,useWindowDimensions,Alert} from 'react-native';
+import {View,Text,TextInput,TouchableOpacity,ScrollView,ActivityIndicator,StyleSheet,Platform,Linking,useWindowDimensions,Alert} from 'react-native';
+import {LinearGradient} from 'expo-linear-gradient';
 import {Redirect,router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSession} from '../src/session';
 import {isStaffRole} from '../src/access';
-import {request} from '../src/api';
+import {request,API_URL} from '../src/api';
 import {Cover,ArtistLogo} from '../src/design';
-import {colors as c} from '../src/theme';
+import Icon from '../src/icons';
+import {colors as c,gradients} from '../src/theme';
 
+const iconMap={'▦':'grid','♫':'music','♙':'user','▣':'disc','◈':'compass','▤':'list','✉':'bell','⚙':'sliders'};
 const sections=[
   {id:'resumen',label:'Dashboard',icon:'▦',permission:'stats:view'},
-  {id:'canciones',label:'Canciones',icon:'♫',permission:'songs:delete'},
-  {id:'artistas',label:'Artistas',icon:'♙',permission:'stats:view'},
-  {id:'albumes',label:'Álbumes',icon:'▣',permission:'stats:view'},
+  {id:'canciones',label:'Canciones',icon:'♫',permission:['songs:delete','songs:edit','songs:review']},
+  {id:'artistas',label:'Artistas',icon:'♙',permission:['artists:manage','stats:view']},
+  {id:'albumes',label:'Álbumes',icon:'▣',permission:['albums:manage','stats:view']},
   {id:'generos',label:'Géneros',icon:'◈',permission:'genres:manage'},
   {id:'usuarios',label:'Usuarios',icon:'♙',permission:'users:manage'},
   {id:'empleados',label:'Empleados',icon:'▤',permission:'employees:manage'},
@@ -21,8 +24,11 @@ const sections=[
 ];
 const permissions=[
   ['stats:view','Ver estadísticas'],
-  ['songs:delete','Gestionar canciones'],
+  ['songs:delete','Eliminar (desactivar) canciones'],
+  ['songs:edit','Editar canciones'],
   ['songs:review','Revisar publicaciones'],
+  ['artists:manage','Crear, editar y eliminar artistas'],
+  ['albums:manage','Crear, editar y eliminar álbumes'],
   ['genres:manage','Gestionar géneros'],
   ['users:manage','Gestionar usuarios'],
   ['employees:manage','Gestionar empleados']
@@ -35,6 +41,7 @@ const roleLabel={usuario:'Usuario',empleado:'Empleado',administrador:'Administra
 function Press({children,onPress,secondary=false,danger=false,disabled=false,compact=false,style}){
   return <TouchableOpacity accessibilityRole="button" activeOpacity={.78} onPress={onPress} disabled={disabled}
     style={[styles.button,secondary&&styles.buttonSecondary,danger&&styles.buttonDanger,compact&&styles.buttonCompact,disabled&&styles.disabled,style]}>
+    {!secondary&&!danger&&<LinearGradient pointerEvents="none" colors={gradients.aqua} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>}
     <Text style={[styles.buttonText,(secondary||danger)&&styles.secondaryText,danger&&styles.dangerText]}>{children}</Text>
   </TouchableOpacity>;
 }
@@ -89,7 +96,7 @@ export default function Admin(){
   const desktop=width>=970;
   const tablet=width>=680;
   const staffRole=isStaffRole(user?.rol);
-  const can=code=>user?.rol==='superadmin'||!!user?.permisos?.includes(code);
+  const can=code=>user?.rol==='superadmin'||(Array.isArray(code)?code.some(x=>!!user?.permisos?.includes(x)):!!user?.permisos?.includes(code));
   const nav=sections.filter(s=>!s.permission||can(s.permission));
   const [view,setView]=useState('resumen');
   const [data,setData]=useState(null);
@@ -103,6 +110,7 @@ export default function Admin(){
   const [editGenre,setEditGenre]=useState(null);
   const [editArtist,setEditArtist]=useState(null);
   const [editAlbum,setEditAlbum]=useState(null);
+  const [editSong,setEditSong]=useState(null),[genresList,setGenresList]=useState([]),[artistOptions,setArtistOptions]=useState([]);
   const [staff,setStaff]=useState(initialStaff);
   const [editEmployee,setEditEmployee]=useState(null);
 
@@ -111,7 +119,7 @@ export default function Admin(){
   },[ready,staffRole,user?.rol,user?.permisos?.join(','),view]);
 
   const routes={
-    resumen:'/admin/stats',canciones:'/admin/catalog',artistas:'/admin/artists',albumes:'/albums',generos:'/admin/genres',
+    resumen:'/admin/stats',canciones:'/admin/catalog',artistas:'/admin/artists',albumes:'/admin/albums',generos:'/admin/genres',
     usuarios:'/admin/users',empleados:'/admin/employees',solicitudes:'/admin/submissions'
   };
   useEffect(()=>{
@@ -128,6 +136,12 @@ export default function Admin(){
     return()=>{live=false;};
   },[ready,token,staffRole,view,refresh,user?.permisos?.join(',')]);
 
+  useEffect(()=>{
+    if(!ready||!token||!staffRole)return;
+    if(view==='canciones'&&can('songs:edit'))request('/genres',{token}).then(g=>setGenresList(g||[])).catch(()=>{});
+    if(view==='albumes'&&can('albums:manage'))request('/admin/artists',{token}).then(a=>setArtistOptions((a||[]).filter(x=>x.estado!=='suspendido'))).catch(()=>{});
+  },[ready,token,staffRole,view,refresh]);
+
   async function run(fn,success,confirmMessage){
     if(busy)return;
     if(confirmMessage&&!await confirmDialog('Confirmar acción',confirmMessage))return;
@@ -139,7 +153,7 @@ export default function Admin(){
     }catch(e){setError(e.message);return false;}
     finally{setBusy(false);}
   }
-  function navigate(next){setView(next);setError('');setNotice('');setFilter('');setEditGenre(null);setEditEmployee(null);setEditArtist(null);setEditAlbum(null);}
+  function navigate(next){setView(next);setError('');setNotice('');setFilter('');setEditGenre(null);setEditEmployee(null);setEditArtist(null);setEditAlbum(null);setEditSong(null);}
   const items=Array.isArray(data)?data.filter(row=>JSON.stringify(row).toLocaleLowerCase('es').includes(filter.toLocaleLowerCase('es'))):[];
   async function logout(){await signOut();router.replace('/login');}
   async function loadStarterReferences(){
@@ -152,39 +166,56 @@ export default function Admin(){
   }
   function editArtistRecord(artist){
     setEditArtist({...artist,estilosTexto:(artist.estilos||[]).join(', ')});
-    setEditAlbum(null);setError('');setNotice('');
+    setEditAlbum(null);setEditSong(null);setError('');setNotice('');
   }
   async function saveArtist(){
-    if(user?.rol!=='superadmin'||!editArtist)return;
-    const stylesList=editArtist.estilosTexto.split(',').map(v=>v.trim()).filter(Boolean);
+    if(!can('artists:manage')||!editArtist)return;
+    const name=(editArtist.nombreArtistico||'').trim();
+    if(name.length<2)return setError('Escribe el nombre artístico (mínimo 2 caracteres).');
+    const stylesList=(editArtist.estilosTexto||'').split(',').map(v=>v.trim()).filter(Boolean);
     if(stylesList.length>6||stylesList.some(v=>v.length>40))
       return setError('Escribe máximo 6 estilos, separados por coma (40 caracteres cada uno).');
-    const fields={
-      descripcion:(editArtist.descripcion||'').trim(),
-      pais:(editArtist.pais||'').trim(),
-      estilos:stylesList
-    };
-    const ok=await run(()=>request(`/admin/artists/${editArtist._id}`,{
-      token,method:'PATCH',body:fields
-    }),'Perfil de artista guardado correctamente.');
+    const fields={nombreArtistico:name,descripcion:(editArtist.descripcion||'').trim(),pais:(editArtist.pais||'').trim(),estilos:stylesList};
+    const creating=!editArtist._id;
+    const ok=await run(()=>request(creating?'/admin/artists':`/admin/artists/${editArtist._id}`,{
+      token,method:creating?'POST':'PATCH',body:fields
+    }),creating?'Artista creado correctamente.':'Perfil de artista guardado correctamente.');
     if(ok)setEditArtist(null);
   }
+  function newArtistRecord(){setEditArtist({nombreArtistico:'',pais:'',estilosTexto:'',descripcion:''});setEditAlbum(null);setEditSong(null);setError('');setNotice('');}
+  function newAlbumRecord(){setEditAlbum({nombre:'',anioTexto:String(new Date().getFullYear()),descripcion:'',tipo:'album',artistaSel:''});setEditArtist(null);setEditSong(null);setError('');setNotice('');}
+  function editSongRecord(song){
+    setEditSong({...song,generoSel:String(song.generoId?._id||song.generoId||'')});
+    setEditArtist(null);setEditAlbum(null);setError('');setNotice('');
+  }
+  async function saveSong(){
+    if(!can('songs:edit')||!editSong)return;
+    if(!editSong.nombre?.trim()||!editSong.artistaNombre?.trim()||!editSong.generoSel)
+      return setError('Escribe el título y el artista y selecciona un género.');
+    const ok=await run(()=>request(`/admin/songs/${editSong._id}`,{token,method:'PATCH',body:{
+      nombre:editSong.nombre.trim(),artistaNombre:editSong.artistaNombre.trim(),generoId:editSong.generoSel,
+      tipo:editSong.tipo||'cancion',clasificacion:editSong.clasificacion||'todo_publico'
+    }}),'Canción actualizada.');
+    if(ok)setEditSong(null);
+  }
   function editAlbumRecord(album){
-    setEditAlbum({...album,anioTexto:String(album.anio||'')});
-    setEditArtist(null);setError('');setNotice('');
+    setEditAlbum({...album,anioTexto:String(album.anio||''),artistaSel:String(album.artistaId?._id||'')});
+    setEditArtist(null);setEditSong(null);setError('');setNotice('');
   }
   async function saveAlbum(){
-    if(user?.rol!=='superadmin'||!editAlbum)return;
+    if(!can('albums:manage')||!editAlbum)return;
     const year=Number(editAlbum.anioTexto);
     if(!editAlbum.nombre?.trim()||!Number.isInteger(year)||year<1900||year>new Date().getFullYear()+1)
       return setError('Escribe un nombre y un año válido para el lanzamiento.');
+    const creating=!editAlbum._id;
+    if(creating&&!editAlbum.artistaSel)return setError('Selecciona el artista del lanzamiento.');
     const fields={
       nombre:editAlbum.nombre.trim(),descripcion:(editAlbum.descripcion||'').trim(),
-      anio:year,tipo:editAlbum.tipo||'album'
+      anio:year,tipo:editAlbum.tipo||'album',...(editAlbum.artistaSel?{artistaId:String(editAlbum.artistaSel)}:{})
     };
-    const ok=await run(()=>request(`/admin/albums/${editAlbum._id}`,{
-      token,method:'PATCH',body:fields
-    }),'Lanzamiento actualizado; las fichas relacionadas también se sincronizaron.');
+    const ok=await run(()=>request(creating?'/admin/albums':`/admin/albums/${editAlbum._id}`,{
+      token,method:creating?'POST':'PATCH',body:fields
+    }),creating?'Álbum creado correctamente.':'Lanzamiento actualizado.');
     if(ok)setEditAlbum(null);
   }
   async function createGenre(){
@@ -301,11 +332,13 @@ export default function Admin(){
       </Box>
     </>;
     if(view==='artistas')return <>
-      {user.rol==='superadmin'&&editArtist&&<Box>
-        <Text style={styles.sectionTitle}>Editar perfil de {editArtist.nombreArtistico}</Text>
-        <Text style={styles.description}>Estos cambios se reflejarán en la ficha del artista. Las fotos locales no se modifican.</Text>
+      {can('artists:manage')&&editArtist&&<Box>
+        <Text style={styles.sectionTitle}>{editArtist._id?`Editar perfil de ${editArtist.nombreArtistico}`:'Nuevo artista'}</Text>
+        <Text style={styles.description}>{editArtist._id?'Estos cambios se reflejarán en la ficha del artista y en sus canciones.':'Crea el perfil de un artista para poder asignarle álbumes y canciones.'}</Text>
         <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
           <View style={styles.column}>
+            <Field label="Nombre artístico *" value={editArtist.nombreArtistico||''}
+              onChangeText={v=>setEditArtist(a=>({...a,nombreArtistico:v}))}/>
             <Field label="País" value={editArtist.pais||''}
               onChangeText={v=>setEditArtist(a=>({...a,pais:v}))}/>
             <Field label="Estilos separados por comas" value={editArtist.estilosTexto||''}
@@ -318,12 +351,13 @@ export default function Admin(){
         </View>
         <View style={styles.actions}>
           <Press secondary compact onPress={()=>setEditArtist(null)}>Cancelar</Press>
-          <Press compact disabled={busy} onPress={saveArtist}>Guardar perfil</Press>
+          <Press compact disabled={busy} onPress={saveArtist}>{editArtist._id?'Guardar perfil':'Crear artista'}</Press>
         </View>
       </Box>}
       <Box>
-        <Text style={styles.sectionTitle}>Perfiles de artistas</Text>
-        <Text style={styles.description}>Consulta fotos y logos, abre los perfiles interactivos y edita biografías y estilos. Los logos se guardan en backend/local-assets/logos, no en MongoDB.</Text>
+        <Text style={styles.sectionTitle}>Perfiles de artistas ({items.length})</Text>
+        <Text style={styles.description}>Consulta fotos y logos, abre los perfiles interactivos y administra a los artistas. Eliminar un artista lo desactiva (se conserva su historial) y puedes restaurarlo cuando quieras.</Text>
+        {can('artists:manage')&&!editArtist&&<View style={styles.referenceActions}><Press compact onPress={newArtistRecord}>＋ Nuevo artista</Press></View>}
         {items.map((artist,i)=><View key={artist._id} style={styles.editorListRow}>
           <TouchableOpacity accessibilityRole="button"
             accessibilityLabel={'Abrir perfil de '+artist.nombreArtistico}
@@ -338,28 +372,31 @@ export default function Admin(){
             <Text numberOfLines={2} style={styles.itemDescription}>{artist.descripcion||'Biografía pendiente'}</Text>
           </View>
           <View style={styles.actions}>
+            <Status value={artist.estado==='suspendido'?'desactivado':'activo'}/>
             <Press compact secondary onPress={()=>router.push({pathname:'/artist/[id]',params:{id:artist._id}})}>Ver perfil</Press>
-            {user.rol==='superadmin'&&<Press compact onPress={()=>editArtistRecord(artist)}>Editar</Press>}
+            {can('artists:manage')&&<Press compact onPress={()=>editArtistRecord(artist)}>Editar</Press>}
+            {can('artists:manage')&&(artist.estado==='suspendido'
+              ?<Press compact secondary disabled={busy} onPress={()=>run(()=>request(`/admin/artists/${artist._id}/restore`,{token,method:'PATCH'}),'Artista restaurado.')}>Restaurar</Press>
+              :<Press compact danger disabled={busy} onPress={()=>run(()=>request(`/admin/artists/${artist._id}`,{token,method:'DELETE'}),'Artista desactivado.',`¿Desactivar a «${artist.nombreArtistico}»? Dejará de mostrarse a los oyentes.`)}>Eliminar</Press>)}
           </View>
         </View>)}
-        {!items.length&&<NoData>Primero completa el catálogo musical desde Álbumes o Canciones.</NoData>}
+        {!items.length&&<NoData>No hay artistas todavía. {can('artists:manage')?'Crea el primero con «Nuevo artista».':''}</NoData>}
       </Box>
     </>;
     if(view==='albumes')return <Box>
-      <Text style={styles.sectionTitle}>Álbumes, EPs y sencillos</Text>
-      <Text style={styles.description}>Los lanzamientos de electrónica se muestran con portadas conceptuales diseñadas para MusicAlg. No son las carátulas oficiales ni contienen archivos de audio comercial.</Text>
-      {user.rol==='superadmin'&&<View style={styles.referenceActions}>
-        <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar 22 lanzamientos y perfiles</Press>
-        <Text style={styles.muted}>La carga completa no duplica los registros de MongoDB y conserva cambios anteriores.</Text>
-      </View>}
-      {user.rol==='superadmin'&&editAlbum&&<View style={styles.editorForm}>
-        <Text style={styles.sectionTitle}>Editar lanzamiento</Text>
-        <Text style={styles.description}>La portada se conserva. Al guardar el nombre o año se actualizarán también las fichas asociadas.</Text>
+      <Text style={styles.sectionTitle}>Álbumes, EPs y sencillos ({items.length})</Text>
+      <Text style={styles.description}>Crea, edita y elimina lanzamientos. Eliminar un álbum lo desactiva (se conservan sus canciones) y puedes restaurarlo cuando quieras. Las portadas conceptuales de electrónica no son las carátulas oficiales.</Text>
+      <View style={styles.referenceActions}>
+        {can('albums:manage')&&!editAlbum&&<Press compact onPress={newAlbumRecord}>＋ Nuevo álbum</Press>}
+        {user.rol==='superadmin'&&<Press compact secondary disabled={busy} onPress={loadStarterReferences}>＋ Completar 22 lanzamientos y perfiles</Press>}
+      </View>
+      {can('albums:manage')&&editAlbum&&<View style={styles.editorForm}>
+        <Text style={styles.sectionTitle}>{editAlbum._id?'Editar lanzamiento':'Nuevo lanzamiento'}</Text>
         <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
           <View style={styles.column}>
-            <Field label="Título del lanzamiento" value={editAlbum.nombre||''}
+            <Field label="Título del lanzamiento *" value={editAlbum.nombre||''}
               onChangeText={v=>setEditAlbum(a=>({...a,nombre:v}))}/>
-            <Field label="Año" value={editAlbum.anioTexto||''} keyboardType="numeric"
+            <Field label="Año *" value={editAlbum.anioTexto||''} keyboardType="numeric"
               onChangeText={v=>setEditAlbum(a=>({...a,anioTexto:v}))}/>
           </View>
           <View style={styles.column}>
@@ -371,9 +408,14 @@ export default function Admin(){
         <View style={styles.actions}>{[['album','Álbum'],['ep','EP'],['sencillo','Sencillo']].map(([value,label])=>
           <Press key={value} compact secondary={editAlbum.tipo!==value}
             onPress={()=>setEditAlbum(a=>({...a,tipo:value}))}>{label}</Press>)}</View>
+        <View style={{marginTop:13}}><Label>Artista {editAlbum._id?'(opcional: cambia solo si hace falta)':'*'}</Label></View>
+        <View style={styles.actions}>{artistOptions.map(a=>
+          <Press key={a._id} compact secondary={String(editAlbum.artistaSel)!==String(a._id)}
+            onPress={()=>setEditAlbum(x=>({...x,artistaSel:String(a._id)}))}>{a.nombreArtistico}</Press>)}
+          {!artistOptions.length&&<Text style={styles.muted}>Primero crea un artista en la sección Artistas.</Text>}</View>
         <View style={[styles.actions,{marginTop:13}]}>
           <Press compact secondary onPress={()=>setEditAlbum(null)}>Cancelar</Press>
-          <Press compact disabled={busy} onPress={saveAlbum}>Guardar lanzamiento</Press>
+          <Press compact disabled={busy} onPress={saveAlbum}>{editAlbum._id?'Guardar lanzamiento':'Crear álbum'}</Press>
         </View>
       </View>}
       <View style={styles.albumAdminGrid}>
@@ -385,47 +427,81 @@ export default function Admin(){
             <Text style={styles.albumAdminMeta}>{album.tipo==='sencillo'?'Sencillo':album.tipo==='ep'?'EP':'Álbum'} · {album.anio||'Sin fecha'}</Text>
             <Text style={styles.albumAdminMeta}>{album.origen==='referencia'?'Ficha informativa':'Música propia'} · {album.portadaConceptual?'Arte MusicAlg':'Portada pendiente'}</Text>
             <View style={[styles.actions,{marginTop:9}]}>
+              <Status value={album.estado==='desactivado'?'desactivado':'activo'}/>
               <Press compact secondary onPress={()=>router.push({pathname:'/album/[id]',params:{id:album._id}})}>Ver</Press>
-              {user.rol==='superadmin'&&album.origen==='referencia'&&
-                <Press compact onPress={()=>editAlbumRecord(album)}>Editar</Press>}
+              {can('albums:manage')&&<Press compact onPress={()=>editAlbumRecord(album)}>Editar</Press>}
+              {can('albums:manage')&&(album.estado==='desactivado'
+                ?<Press compact secondary disabled={busy} onPress={()=>run(()=>request(`/admin/albums/${album._id}/restore`,{token,method:'PATCH'}),'Álbum restaurado.')}>Restaurar</Press>
+                :<Press compact danger disabled={busy} onPress={()=>run(()=>request(`/admin/albums/${album._id}`,{token,method:'DELETE'}),'Álbum desactivado.',`¿Desactivar «${album.nombre}»? Dejará de mostrarse a los oyentes.`)}>Eliminar</Press>)}
             </View>
           </View>
         </View>)}
       </View>
-      {!items.length&&<NoData>Los álbumes y sencillos aparecerán al completar el catálogo desde este botón.</NoData>}
+      {!items.length&&<NoData>Aún no hay álbumes. {can('albums:manage')?'Crea el primero con «Nuevo álbum».':''}</NoData>}
     </Box>;
     if(view==='canciones'){
       const textFilter=filter.trim().toLocaleLowerCase('es');
       const includesSearch=record=>JSON.stringify(record).toLocaleLowerCase('es').includes(textFilter);
       const catalogSongs=(data.songs||[]).filter(includesSearch);
       const references=(data.references||[]).filter(includesSearch);
-      return <Box>
-        <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
-        <Text style={styles.description}>Aquí aparece toda la música catalogada, incluida Electrónica. Las fichas informativas no contienen audio ni pueden desactivarse como canciones publicadas.</Text>
-        {user.rol==='superadmin'&&<View style={styles.referenceActions}>
-          <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar catálogo musical</Press>
-          <Text style={styles.muted}>Esta carga no duplica registros y no incorpora audio ni portadas ajenas.</Text>
-        </View>}
-        <Text style={styles.catalogSubheading}>♫  Grabaciones registradas ({catalogSongs.length})</Text>
-        {catalogSongs.map(song=><Item key={song._id} title={song.nombre} description={`${song.artistaNombre||'—'} · ${song.generoId?.nombre||'Sin género'}`}>
-          <View style={styles.actions}><Status value={song.estado}/>
-            {song.estado!=='desactivada'&&<Press compact danger disabled={busy}
-              onPress={()=>run(()=>request(`/admin/songs/${song._id}`,{token,method:'DELETE'}),'Canción desactivada.',`¿Desactivar «${song.nombre}»?`)}>
-              Desactivar
-            </Press>}
+      return <>
+        {can('songs:edit')&&editSong&&<Box>
+          <Text style={styles.sectionTitle}>Editar «{editSong.nombre}»</Text>
+          <Text style={styles.description}>Puedes corregir los datos de cualquier canción. El audio y su propietario no se modifican desde aquí.</Text>
+          <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
+            <View style={styles.column}>
+              <Field label="Nombre de la canción *" value={editSong.nombre||''} onChangeText={v=>setEditSong(x=>({...x,nombre:v}))}/>
+              <Field label="Artista *" value={editSong.artistaNombre||''} onChangeText={v=>setEditSong(x=>({...x,artistaNombre:v}))}/>
+            </View>
+            <View style={styles.column}>
+              <Label>Género *</Label>
+              <View style={styles.actions}>{genresList.map(g=><Press key={g._id} compact secondary={String(editSong.generoSel)!==String(g._id)}
+                onPress={()=>setEditSong(x=>({...x,generoSel:String(g._id)}))}>{g.nombre}</Press>)}</View>
+              <View style={{marginTop:13}}><Label>Tipo</Label></View>
+              <View style={styles.actions}>{[['cancion','Canción'],['instrumental','Instrumental'],['remix','Remix'],['en_vivo','En vivo']].map(([k,l])=>
+                <Press key={k} compact secondary={(editSong.tipo||'cancion')!==k} onPress={()=>setEditSong(x=>({...x,tipo:k}))}>{l}</Press>)}</View>
+              <View style={{marginTop:13}}><Label>Clasificación</Label></View>
+              <View style={styles.actions}>{[['todo_publico','Todo público'],['explicita','Explícita']].map(([k,l])=>
+                <Press key={k} compact secondary={(editSong.clasificacion||'todo_publico')!==k} onPress={()=>setEditSong(x=>({...x,clasificacion:k}))}>{l}</Press>)}</View>
+            </View>
           </View>
-        </Item>)}
-        {!catalogSongs.length&&<Text style={styles.muted}>No hay grabaciones registradas en esta búsqueda.</Text>}
-        <Text style={[styles.catalogSubheading,{marginTop:24}]}>♬  Fichas informativas ({references.length})</Text>
-        {references.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
-          description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
-          <View style={styles.actions}>
-            <Status value="sin audio"/>
-            <Text style={styles.muted}>QR: {r.qrCodigo||'Pendiente'}</Text>
+          <View style={[styles.actions,{marginTop:13}]}>
+            <Press secondary compact onPress={()=>setEditSong(null)}>Cancelar</Press>
+            <Press compact disabled={busy} onPress={saveSong}>Guardar canción</Press>
           </View>
-        </Item>)}
-        {!references.length&&<Text style={styles.muted}>No hay fichas informativas en esta búsqueda.</Text>}
-      </Box>;
+        </Box>}
+        <Box>
+          <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
+          <Text style={styles.description}>Aquí aparece toda la música catalogada. Las canciones de usuarios se publican cuando apruebas su solicitud; puedes editarlas o desactivarlas (y restaurarlas). Las fichas informativas no contienen audio.</Text>
+          {user.rol==='superadmin'&&<View style={styles.referenceActions}>
+            <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar catálogo musical</Press>
+            <Text style={styles.muted}>Esta carga no duplica registros y no incorpora audio ni portadas ajenas.</Text>
+          </View>}
+          <Text style={styles.catalogSubheading}>♫  Grabaciones registradas ({catalogSongs.length})</Text>
+          {catalogSongs.map(song=><Item key={song._id} title={song.nombre} description={`${song.artistaNombre||'—'} · ${song.generoId?.nombre||'Sin género'} · QR ${song.qrCodigo||'—'}`}>
+            <View style={styles.actions}><Status value={song.estado}/>
+              {song.estado==='publicada'&&<Press compact secondary onPress={()=>Linking.openURL(`${API_URL}/songs/${song._id}/qr.png`)}>Ver QR</Press>}
+              {can('songs:edit')&&<Press compact onPress={()=>editSongRecord(song)}>Editar</Press>}
+              {can('songs:delete')&&(song.estado==='desactivada'
+                ?<Press compact secondary disabled={busy} onPress={()=>run(()=>request(`/admin/songs/${song._id}/restore`,{token,method:'PATCH'}),'Canción restaurada.')}>Restaurar</Press>
+                :<Press compact danger disabled={busy}
+                  onPress={()=>run(()=>request(`/admin/songs/${song._id}`,{token,method:'DELETE'}),'Canción desactivada.',`¿Eliminar (desactivar) «${song.nombre}»? Dejará de mostrarse a los oyentes.`)}>
+                  Eliminar
+                </Press>)}
+            </View>
+          </Item>)}
+          {!catalogSongs.length&&<Text style={styles.muted}>No hay grabaciones registradas en esta búsqueda.</Text>}
+          <Text style={[styles.catalogSubheading,{marginTop:24}]}>♬  Fichas informativas ({references.length})</Text>
+          {references.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
+            description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
+            <View style={styles.actions}>
+              <Status value="sin audio"/>
+              <Text style={styles.muted}>QR: {r.qrCodigo||'Pendiente'}</Text>
+            </View>
+          </Item>)}
+          {!references.length&&<Text style={styles.muted}>No hay fichas informativas en esta búsqueda.</Text>}
+        </Box>
+      </>;
     }
     if(view==='generos')return <>
       <Box>
@@ -524,13 +600,13 @@ export default function Admin(){
 
   return <View style={[styles.root,{paddingTop:desktop?0:Math.max(insets.top,12)}]}>
     {desktop&&<View style={styles.sidebar}>
-      <View style={styles.brand}><Text style={styles.brandIcon}>♫</Text>
+      <View style={styles.brand}><Icon name="wave" size={30} color={c.aqua} stroke={2.4}/>
         <Text style={styles.brandText}>Music<Text style={styles.highlight}>Alg</Text></Text>
       </View>
       <Text style={styles.sideCaption}>ADMINISTRACIÓN</Text>
       {nav.map(s=><TouchableOpacity key={s.id} accessibilityRole="button" accessibilityState={{selected:view===s.id}}
         onPress={()=>navigate(s.id)} style={[styles.sideLink,view===s.id&&styles.sideLinkActive]}>
-        <Text style={styles.sideIcon}>{s.icon}</Text><Text style={[styles.sideText,view===s.id&&{color:c.aqua}]}>{s.label}</Text>
+        <Icon name={iconMap[s.icon]||'music'} size={19} color={view===s.id?c.aqua:'#8DB3AC'}/><Text style={[styles.sideText,view===s.id&&{color:c.aqua}]}>{s.label}</Text>
       </TouchableOpacity>)}
       <View style={styles.sideFooter}><Text style={styles.sideUser}>{user.nombre}</Text>
         <Text style={styles.muted}>{roleLabel[user.rol]}</Text>
@@ -547,7 +623,7 @@ export default function Admin(){
         {nav.map(s=><TouchableOpacity key={s.id} accessibilityRole="button"
           accessibilityState={{selected:view===s.id}} onPress={()=>navigate(s.id)}
           style={[styles.mobileTab,view===s.id&&styles.mobileTabActive]}>
-          <Text style={[styles.mobileTabText,view===s.id&&{color:'#022D27'}]}>{s.icon}  {s.label}</Text>
+          <Text style={[styles.mobileTabText,view===s.id&&{color:'#022D27'}]}>{s.label}</Text>
         </TouchableOpacity>)}
       </ScrollView>}
       <ScrollView contentContainerStyle={[styles.scrollContent,{paddingBottom:Math.max(insets.bottom+42,66)}]}
@@ -643,7 +719,7 @@ const styles=StyleSheet.create({
   statusActive:{borderColor:'#2B947A',backgroundColor:'#104335'},
   statusText:{fontSize:11,fontWeight:'800',color:'#FFC4AE'},
   statusTextActive:{color:'#82F5D2'},
-  button:{backgroundColor:c.aqua,paddingHorizontal:16,paddingVertical:12,borderRadius:12,alignItems:'center',justifyContent:'center',minHeight:43},
+  button:{backgroundColor:c.aqua,paddingHorizontal:16,paddingVertical:12,borderRadius:12,alignItems:'center',justifyContent:'center',minHeight:43,overflow:'hidden'},
   buttonSecondary:{backgroundColor:'#102E2B',borderWidth:1,borderColor:'#318B77'},
   buttonDanger:{backgroundColor:'#3C242A',borderWidth:1,borderColor:'#A96672'},
   buttonCompact:{paddingVertical:9,paddingHorizontal:12,minHeight:37},

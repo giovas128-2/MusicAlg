@@ -66,3 +66,17 @@ Registro `POST /auth/register`:
 ## Códigos QR
 
 Cada canción obtiene un `qrCodigo` único en la base de datos. El destino web final y la imagen escaneable se implementarán cuando exista un dominio público. Por ahora no se genera PNG/SVG del QR.
+
+## 0.8 · Edición y borrado lógico para administración
+Ver `docs/CAMBIOS_0.8_REDISENO.md`. Permisos nuevos: `songs:edit`, `artists:manage`, `albums:manage`.
+
+| Método | Ruta | Permiso |
+|---|---|---|
+| PATCH | `/api/admin/songs/:id` | `songs:edit` |
+| PATCH | `/api/admin/songs/:id/restore` | `songs:delete` |
+| GET, POST | `/api/admin/artists` | `artists:manage` (GET también `stats:view`) |
+| PATCH, DELETE | `/api/admin/artists/:id` | `artists:manage` |
+| PATCH | `/api/admin/artists/:id/restore` | `artists:manage` |
+| GET, POST | `/api/admin/albums` | `albums:manage` (GET también `stats:view`) |
+| PATCH, DELETE | `/api/admin/albums/:id` | `albums:manage` |
+| PATCH | `/api/admin/albums/:id/restore` | `albums:manage` |
