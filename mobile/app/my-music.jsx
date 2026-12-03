@@ -234,7 +234,7 @@ export default function MyMusic(){
            </Hoverable>
            <TouchableOpacity onPress={()=>setConfirmed(!confirmed)} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} style={styles.confirm}>
              <View style={[styles.check,confirmed&&styles.checked]}><Text style={{color:confirmed?'#003D30':c.aqua,fontWeight:'900'}}>{confirmed?'✓':''}</Text></View>
-             <Text style={styles.confirmText}>Confirmo que poseo los derechos o la autorización para distribuir esta grabación.</Text>
+             <Text style={styles.confirmText}>Confirmo que tengo derechos o autorización para distribuir esta grabación y la portada seleccionada (si agregué una).</Text>
            </TouchableOpacity>
          </>}
          <View style={styles.formActions}>
