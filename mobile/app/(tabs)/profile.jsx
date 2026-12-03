@@ -30,7 +30,7 @@ export default function Profile(){
  const initial=user?.nombre?.trim()?.charAt(0)?.toUpperCase()||'M';
  return <MusicScreen innerMaxWidth={1040}>
    <View style={styles.hero}>
-     <LinearGradient colors={['#0F5A55','#08262A','#050C0F']} locations={[0,.65,1]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+     <LinearGradient colors={['#0F5A55','#08262A','#101214']} locations={[0,.65,1]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
      <LinearGradient colors={['rgba(42,242,208,.24)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:.8,y:.8}} style={StyleSheet.absoluteFill}/>
      <View style={[styles.heroRow,desktop&&{flexDirection:'row',alignItems:'center'}]}>
        <LinearGradient colors={gradients.aquaDeep} style={styles.avatar}><Text style={styles.avatarInitial}>{initial}</Text></LinearGradient>
@@ -72,17 +72,18 @@ const styles=StyleSheet.create({
  heroRow:{gap:24},
  avatar:{width:128,height:128,borderRadius:64,alignItems:'center',justifyContent:'center',...(web?{boxShadow:'0 18px 48px rgba(0,0,0,.55)'}:{elevation:10})},
  avatarInitial:{fontSize:58,color:'#00302A',fontWeight:'900'},
- eyebrow:{color:c.aqua,fontSize:11,letterSpacing:2.4,fontWeight:'900'},
+ eyebrow:{color:c.aqua,fontSize:12,letterSpacing:2.4,fontWeight:'900'},
  name:{fontSize:42,lineHeight:46,fontWeight:'900',color:c.ink,letterSpacing:-1.4,marginTop:6},
  email:{fontSize:14,color:'#A9CBC5',marginTop:8},
  stats:{flexDirection:'row',alignItems:'center',gap:12,marginTop:16,flexWrap:'wrap'},
- stat:{flexDirection:'row',alignItems:'baseline',gap:5},statN:{color:c.ink,fontWeight:'900',fontSize:16},statL:{color:'#A9CBC5',fontSize:12.5},
+ stat:{flexDirection:'row',alignItems:'baseline',gap:5},statN:{color:c.ink,fontWeight:'900',fontSize:16},statL:{color:'#A9CBC5',fontSize:14},
  dot:{width:4,height:4,borderRadius:2,backgroundColor:'#4E8279'},
  columns:{flexDirection:'row',alignItems:'flex-start',gap:26},
- group:{borderRadius:20,backgroundColor:'rgba(14,28,33,.72)',borderWidth:1,borderColor:'rgba(42,242,208,.14)',overflow:'hidden'},
+ group:{borderRadius:20,backgroundColor:'rgba(29,33,38,.8)',borderWidth:1,borderColor:'rgba(42,242,208,.14)',overflow:'hidden'},
  item:{flexDirection:'row',alignItems:'center',gap:14,borderBottomWidth:1,borderBottomColor:'rgba(42,242,208,.09)',paddingVertical:15,paddingHorizontal:16},
  itemIcon:{width:42,height:42,backgroundColor:'rgba(42,242,208,.1)',borderRadius:13,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(42,242,208,.2)'},
- itemBody:{flex:1,minWidth:0},itemTitle:{fontSize:14.5,color:c.ink,fontWeight:'900'},itemSub:{fontSize:12,color:ink.muted,marginTop:5,lineHeight:18},
+ itemBody:{flex:1,minWidth:0},itemTitle:{fontSize:14.5,color:c.ink,fontWeight:'900'},itemSub:{fontSize:14,color:ink.muted,marginTop:5,lineHeight:18},
  signOut:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10,borderWidth:1,borderColor:'rgba(255,129,148,.4)',borderRadius:18,padding:16,backgroundColor:'rgba(255,129,148,.07)',marginTop:6,marginBottom:16},
- signOutText:{color:'#FFBCC7',fontWeight:'900'},foot:{fontSize:11.5,color:'#6F9A94',textAlign:'center',marginTop:8}
+ signOutText:{color:'#FFBCC7',fontWeight:'900'},foot:{fontSize:12,color:'#A4ADB8',textAlign:'center',marginTop:8}
 });
+

@@ -1,0 +1,50 @@
+/* MusicAlg · shared graphite / mint identity. Loaded after legacy layout rules. */
+:root{color-scheme:dark;--bg:#101214;--panel:#191c20;--panel2:#23272d;--line:#343b43;--aqua:#6bf5cf;--aqua-2:#35ddb1;--muted:#a8afba}
+body{background:var(--bg);color:#f7f8fa;font-size:16px}
+.shell{background:radial-gradient(ellipse at 85% 0,rgba(149,118,205,.08),transparent 38%),var(--bg)}
+.shell:before,.shell:after{display:none}
+.sidebar{background:#0b0e10;border-right:1px solid #292e34}
+.brand{letter-spacing:-1px}.brand-note{color:var(--aqua)}
+.nav-item{border-radius:12px;color:#bec5cf;min-height:46px}
+.nav-item.active{background:#223832;border-color:#44665a;box-shadow:none;color:#fff}
+.nav-item:hover:not(.active){background:#20262b;border-color:transparent}
+.nav-caption,.eyebrow{font-size:12px;color:#a8afba}
+.main-content{padding-top:28px}
+.page-header{margin-bottom:30px}.page-header h1{font-size:clamp(28px,3vw,42px);letter-spacing:-1.5px}
+.page-header p,.card-head p{color:var(--muted);font-size:14px}
+.glass-card{background:#191c20;border:1px solid #30353c;border-radius:20px;box-shadow:none;backdrop-filter:none}
+.glass-card:hover{border-color:#48515c}
+.global-search{background:#20252b;border-color:#343b43;border-radius:999px}
+.global-search input{font-size:16px}.global-search kbd{border-color:#3f4953;color:#adb5c0}
+input,select,textarea{background:#111519;color:#f7f8fa;border-color:#38434a;font-size:16px;border-radius:12px}
+input::placeholder,textarea::placeholder{color:#a0a9b6}
+label,.field-title,.checkbox-row{font-size:14px;color:#d6dde5}
+button{min-height:42px;font-size:14px;border-radius:999px;background:#242c30;border-color:#3d4b50;color:#dce8e6}
+button:hover:not(:disabled){background:#33423e;border-color:#6bf5cf;transform:translateY(-2px)}
+.primary{background:#6bf5cf!important;color:#0c2b24!important;border-color:#6bf5cf!important;box-shadow:none!important;font-weight:800}
+.outline{background:transparent;border-color:#52635e;color:#dce8e6}
+.small,.subtle-btn{font-size:14px;min-height:38px}.danger{background:#36212a;border-color:#73414f;color:#ffb5c1}
+.metric-card{border-top:3px solid #6bf5cf;min-height:160px;background:#191c20}
+.metric-card:nth-child(2){border-top-color:#bca4fa}.metric-card:nth-child(3){border-top-color:#ffab91}.metric-card:nth-child(4){border-top-color:#82b8ff}
+.metric-card strong{font-size:44px;color:#f7f8fa}.metric-card p{color:#d4dae2;font-size:14px}.metric-card small{font-size:12px;color:#a8afba}
+.metric-card .metric-icon{background:#253b34;border-color:transparent;color:#6bf5cf}
+.metric-card:nth-child(2) .metric-icon{background:#322c41;color:#bca4fa}.metric-card:nth-child(3) .metric-icon{background:#3d302c;color:#ffab91}
+.metric-deco{display:none}.chart-bar{background:linear-gradient(#6bf5cf,#2c9e84);border:0;box-shadow:none}
+.chart-bar-column small,.genre-legend,.legend-row,.chart-total span,.chart-controls select{font-size:12px;color:#bcc3cd}
+.chart-total strong{color:#f7f8fa}.donut-hole{background:#191c20;border-color:#30353c}
+.quick-actions,.info-panel,.role-line{background:#1d2827;border-color:#344d44}
+.quick-buttons button{background:#24332e}.quick-label p,.helper,.muted{font-size:14px}
+.square-btn,.avatar,.avatar-mini,.initial{background:#253b34;border-color:#39594c;color:#6bf5cf}
+.logout{background:transparent;border-color:#40554c}
+.profile-row small{font-size:12px;color:#a8afba}
+th{background:#23272d;color:#b7c0cc;font-size:12px}td{font-size:14px;color:#e5e9ef}
+td,th{border-bottom-color:#30353c;padding-top:16px;padding-bottom:16px}tbody tr:hover{background:#242c30}
+.status-pill,.genre-pill,.count-pill{font-size:12px}.genre-pill{background:#2b273b;border-color:#504267;color:#d4c4ff}
+.song-icon{background:linear-gradient(135deg,#7056a4,#33234e);border:0;color:#eee4ff}
+.modal-overlay{background:rgba(4,6,8,.78)}.modal-card{background:#1c2127;border-color:#454e58;border-radius:24px}
+.login-bg{background:radial-gradient(ellipse at 20% 20%,#343047,transparent 55%),radial-gradient(ellipse at 80% 85%,#1d4438,transparent 55%),#101214}
+.login-card{background:#191c20;border-color:#38434a;border-radius:26px}.login-card h1{font-size:32px}
+.login-emblem{background:#253b34;border-color:#39594c}.login-note{font-size:12px}
+.setting-line{border-color:#30353c}.setting-line span{color:#a8afba}.empty-state p{font-size:14px}
+@media(max-width:760px){.main-content{padding:22px 16px 40px}.sidebar{padding:18px 12px}.nav-item{font-size:14px}.metric-card{min-height:138px}.metric-card strong{font-size:34px}.glass-card{padding:18px}.global-search input{font-size:14px}.page-header h1{font-size:30px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

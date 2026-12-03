@@ -31,7 +31,7 @@ export default function Electronica(){
    <View style={styles.grid}>
      {entries.map((song,i)=><Hoverable key={song.clave} accessibilityLabel={`Abrir ficha de ${song.nombre}`}
         onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:song.clave}})}
-        hoverStyle={{backgroundColor:'#10242A',borderColor:'#2A6C65',transform:[{translateY:-4}]}}
+        hoverStyle={{backgroundColor:'#292E35',borderColor:'#48535B',transform:[{translateY:-4}]}}
         style={styles.card}>
         <Cover size="100%" uri={song.estadoPortada==='autorizada'?song.portadaUrl:song.artistaId?.fotoUrl}
           style={styles.cover} index={i}/>
@@ -45,14 +45,15 @@ export default function Electronica(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10,marginBottom:12},backText:{fontSize:13,fontWeight:'850',color:c.aqua},
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10,marginBottom:12},backText:{fontSize:14,fontWeight:'850',color:c.aqua},
  info:{backgroundColor:'rgba(42,242,208,.07)',borderWidth:1,borderColor:'rgba(42,242,208,.28)',borderRadius:18,padding:17,flexDirection:'row',gap:13,alignItems:'center',marginBottom:24},
- infoIcon:{fontSize:26,color:c.aqua},infoText:{flex:1,fontSize:12,color:ink.muted,lineHeight:19},
+ infoIcon:{fontSize:26,color:c.aqua},infoText:{flex:1,fontSize:14,color:ink.muted,lineHeight:19},
  grid:{flexDirection:'row',flexWrap:'wrap',gap:15},
- card:{width:'46%',flexGrow:1,maxWidth:240,borderRadius:18,padding:12,backgroundColor:'rgba(14,28,33,.72)',borderColor:'rgba(42,242,208,.1)',borderWidth:1},
+ card:{width:'46%',flexGrow:1,maxWidth:240,borderRadius:18,padding:12,backgroundColor:'rgba(29,33,38,.8)',borderColor:'rgba(42,242,208,.1)',borderWidth:1},
  cover:{height:undefined,aspectRatio:1},
  songTitle:{color:c.ink,fontSize:14,fontWeight:'900',marginTop:11},
- artist:{color:ink.muted,fontSize:12,marginTop:5},
+ artist:{color:ink.muted,fontSize:14,marginTop:5},
  badge:{backgroundColor:'rgba(255,255,255,.06)',paddingHorizontal:9,paddingVertical:7,borderRadius:10,marginTop:10,alignSelf:'flex-start'},
- badgeText:{color:'#AEDBD0',fontSize:10,fontWeight:'800'}
+ badgeText:{color:'#AEDBD0',fontSize:12,fontWeight:'800'}
 });
+

@@ -6,7 +6,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSession} from '../src/session';
 import {isStaffRole} from '../src/access';
 import {request,API_URL} from '../src/api';
-import {Cover,ArtistLogo} from '../src/design';
+import {Cover,ArtistLogo,Hoverable} from '../src/design';
 import Icon from '../src/icons';
 import {colors as c,gradients} from '../src/theme';
 
@@ -39,11 +39,11 @@ const date=d=>d?new Date(d).toLocaleDateString('es-MX'):'—';
 const roleLabel={usuario:'Usuario',empleado:'Empleado',administrador:'Administrador',superadmin:'Superadministrador'};
 
 function Press({children,onPress,secondary=false,danger=false,disabled=false,compact=false,style}){
-  return <TouchableOpacity accessibilityRole="button" activeOpacity={.78} onPress={onPress} disabled={disabled}
+  return <Hoverable accessibilityRole="button" onPress={onPress} disabled={disabled} hoverStyle={{opacity:.86,transform:[{translateY:-1}]}}
     style={[styles.button,secondary&&styles.buttonSecondary,danger&&styles.buttonDanger,compact&&styles.buttonCompact,disabled&&styles.disabled,style]}>
     {!secondary&&!danger&&<LinearGradient pointerEvents="none" colors={gradients.aqua} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>}
     <Text style={[styles.buttonText,(secondary||danger)&&styles.secondaryText,danger&&styles.dangerText]}>{children}</Text>
-  </TouchableOpacity>;
+  </Hoverable>;
 }
 function Box({children,style}){return <View style={[styles.card,style]}>{children}</View>;}
 function Label({children}){return <Text style={styles.fieldLabel}>{children}</Text>;}
@@ -275,8 +275,8 @@ export default function Admin(){
 
     if(view==='resumen')return <>
       <View style={styles.metrics}>
-        {metrics.map(m=><Box key={m.label} style={[styles.metric,{width:metricWidth}]}>
-          <Text style={styles.metricIcon}>{m.icon}</Text><Text style={styles.metricValue}>{fmt(m.value)}</Text>
+        {metrics.map((m,i)=><Box key={m.label} style={[styles.metric,{width:metricWidth,borderTopColor:[c.aqua,c.lilac,c.coral,'#82B8FF'][i]}]}>
+          <Icon name={iconMap[m.icon]||'music'} size={25} color={[c.aqua,c.lilac,c.coral,'#82B8FF'][i]}/><Text style={styles.metricValue}>{fmt(m.value)}</Text>
           <Text style={styles.metricLabel}>{m.label}</Text>
         </Box>)}
       </View>
@@ -285,7 +285,7 @@ export default function Admin(){
           <Text style={styles.sectionTitle}>♫  Referencias de electrónica: {fmt(data.referencias)}</Text>
           <Text style={styles.description}>Fichas de temas famosos para consulta. No cuentan como canciones publicadas porque aún no tienen audio autorizado.</Text>
         </View>
-        <Press compact secondary onPress={()=>navigate('canciones')}>Ver en Canciones →</Press>
+        <Press compact secondary onPress={()=>navigate('canciones')}>Ver en Canciones</Press>
       </Box>
       <View style={[styles.columns,desktop&&{flexDirection:'row'}]}>
         <Box style={styles.column}>
@@ -606,7 +606,7 @@ export default function Admin(){
       <Text style={styles.sideCaption}>ADMINISTRACIÓN</Text>
       {nav.map(s=><TouchableOpacity key={s.id} accessibilityRole="button" accessibilityState={{selected:view===s.id}}
         onPress={()=>navigate(s.id)} style={[styles.sideLink,view===s.id&&styles.sideLinkActive]}>
-        <Icon name={iconMap[s.icon]||'music'} size={19} color={view===s.id?c.aqua:'#8DB3AC'}/><Text style={[styles.sideText,view===s.id&&{color:c.aqua}]}>{s.label}</Text>
+        <Icon name={iconMap[s.icon]||'music'} size={19} color={view===s.id?c.aqua:'#A4ADB8'}/><Text style={[styles.sideText,view===s.id&&{color:c.aqua}]}>{s.label}</Text>
       </TouchableOpacity>)}
       <View style={styles.sideFooter}><Text style={styles.sideUser}>{user.nombre}</Text>
         <Text style={styles.muted}>{roleLabel[user.rol]}</Text>
@@ -633,7 +633,7 @@ export default function Admin(){
             <View style={{flex:1,minWidth:0}}>
               <View style={styles.accent}/>
               <Text style={styles.heading}>{activeTitle}</Text>
-              <Text style={styles.subtitle}>Gestiona MusicAlg de forma segura y organizada.</Text>
+              <Text style={styles.subtitle}>Tu comunidad, tus lanzamientos y todo lo que está sonando.</Text>
             </View>
             {view!=='cuenta'&&<Press secondary compact onPress={()=>setRefresh(n=>n+1)}>↻ Actualizar</Press>}
           </View>
@@ -651,95 +651,96 @@ export default function Admin(){
 }
 
 const styles=StyleSheet.create({
-  root:{flex:1,flexDirection:'row',backgroundColor:'#040D0E'},
+  root:{flex:1,flexDirection:'row',backgroundColor:'#101214'},
   loadingFull:{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:c.bg},
-  sidebar:{width:245,backgroundColor:'#071414',borderRightColor:'#214943',borderRightWidth:1,paddingTop:35,paddingHorizontal:17,paddingBottom:23},
+  sidebar:{width:245,backgroundColor:'#0A0C0E',borderRightColor:'#2B3037',borderRightWidth:1,paddingTop:35,paddingHorizontal:17,paddingBottom:23},
   brand:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:36},
   brandIcon:{color:c.aqua,fontSize:34},brandText:{fontSize:25,fontWeight:'900',color:c.ink},
-  sideCaption:{fontSize:11,color:c.muted,fontWeight:'800',letterSpacing:1.7,marginBottom:14,paddingLeft:10},
+  sideCaption:{fontSize:12,color:c.muted,fontWeight:'800',letterSpacing:1.7,marginBottom:14,paddingLeft:10},
   sideLink:{paddingVertical:13,paddingHorizontal:14,borderRadius:13,flexDirection:'row',alignItems:'center',gap:14,marginBottom:7},
-  sideLinkActive:{backgroundColor:'#123C36',borderWidth:1,borderColor:'#246F62'},
+  sideLinkActive:{backgroundColor:'#223832',borderWidth:1,borderColor:'#44665A'},
   sideIcon:{fontSize:20,color:c.aqua,width:26},sideText:{color:c.muted,fontWeight:'800',fontSize:14},
-  sideFooter:{marginTop:'auto',padding:13,backgroundColor:'#0C2927',borderRadius:15,borderWidth:1,borderColor:c.border},
+  sideFooter:{marginTop:'auto',padding:13,backgroundColor:'#1D2529',borderRadius:15,borderWidth:1,borderColor:c.border},
   sideUser:{fontSize:14,fontWeight:'900',color:c.ink,marginBottom:5},
   main:{flex:1,minWidth:0},mobileBrand:{paddingHorizontal:16,paddingVertical:13,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},
-  badge:{color:c.aqua,fontSize:11,fontWeight:'800'},
+  badge:{color:c.aqua,fontSize:12,fontWeight:'800'},
   mobileNav:{flexGrow:0,maxHeight:63,borderBottomWidth:1,borderColor:c.border},
   mobileNavContent:{paddingHorizontal:14,alignItems:'center',gap:7,paddingBottom:8},
-  mobileTab:{borderWidth:1,borderColor:c.border,backgroundColor:'#0C2627',borderRadius:11,paddingHorizontal:15,paddingVertical:12},
+  mobileTab:{borderWidth:1,borderColor:c.border,backgroundColor:'#1B2025',borderRadius:11,paddingHorizontal:15,paddingVertical:12},
   mobileTabActive:{backgroundColor:c.aqua,borderColor:c.aqua},
-  mobileTabText:{fontSize:12,fontWeight:'900',color:c.muted},
+  mobileTabText:{fontSize:14,fontWeight:'900',color:c.muted},
   scrollContent:{paddingHorizontal:17,paddingTop:24,flexGrow:1},
   content:{width:'100%',maxWidth:1200,alignSelf:'center',minWidth:0},
   header:{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between',gap:12,marginBottom:24,flexWrap:'wrap'},
   accent:{backgroundColor:c.aqua,width:40,height:4,borderRadius:4,marginBottom:12},
-  heading:{fontSize:30,fontWeight:'900',color:c.ink,letterSpacing:-.5},
-  subtitle:{fontSize:13,color:c.muted,marginTop:7},
-  card:{backgroundColor:'#0C1C1C',borderWidth:1,borderColor:'#285D52',borderRadius:18,padding:18,marginBottom:16,minWidth:0},
+  heading:{fontSize:36,fontWeight:'900',color:c.ink,letterSpacing:-.5},
+  subtitle:{fontSize:14,color:c.muted,marginTop:7},
+  card:{backgroundColor:'#191C20',borderWidth:1,borderColor:'#353C44',borderRadius:18,padding:18,marginBottom:16,minWidth:0},
   sectionTitle:{fontSize:19,fontWeight:'900',color:c.ink,marginBottom:11},
-  description:{fontSize:13,color:c.muted,lineHeight:21,marginBottom:17},
-  muted:{fontSize:12,color:c.muted,lineHeight:20},
-  mutedCenter:{textAlign:'center',fontSize:13,color:c.muted,lineHeight:21},
+  description:{fontSize:14,color:c.muted,lineHeight:21,marginBottom:17},
+  muted:{fontSize:14,color:c.muted,lineHeight:20},
+  mutedCenter:{textAlign:'center',fontSize:14,color:c.muted,lineHeight:21},
   mutedTitle:{fontSize:15,fontWeight:'800',color:c.ink},
   highlight:{color:c.aqua,fontWeight:'900'},
   metrics:{flexDirection:'row',flexWrap:'wrap',gap:13,marginBottom:1},
-  metric:{minHeight:138,flexGrow:1,justifyContent:'space-between'},
+  metric:{borderTopWidth:3,borderTopColor:c.aqua,minHeight:150,flexGrow:1,justifyContent:'space-between'},
   metricIcon:{color:c.aqua,fontSize:24},
-  metricValue:{fontSize:34,color:c.ink,fontWeight:'900',letterSpacing:-1},
-  metricLabel:{fontSize:12,color:c.muted,fontWeight:'700'},
+  metricValue:{fontSize:40,color:c.ink,fontWeight:'900',letterSpacing:-1},
+  metricLabel:{fontSize:14,color:c.muted,fontWeight:'700'},
   adminArtistImages:{flexDirection:'row',alignItems:'center',gap:8},
   editorListRow:{flexDirection:'row',alignItems:'center',gap:15,flexWrap:'wrap',paddingVertical:15,borderBottomWidth:1,borderColor:'#254C43'},
-  editorForm:{borderWidth:1,borderColor:'#276F61',backgroundColor:'#0C2A27',padding:17,borderRadius:16,marginBottom:20},
+  editorForm:{borderWidth:1,borderColor:'#276F61',backgroundColor:'#20272B',padding:17,borderRadius:16,marginBottom:20},
   albumAdminGrid:{flexDirection:'row',flexWrap:'wrap',gap:13,marginTop:10},
-  albumAdminCard:{flexDirection:'row',alignItems:'center',gap:13,borderWidth:1,borderColor:'#234C43',backgroundColor:'#10282B',borderRadius:15,padding:12,flexGrow:1,flexBasis:'46%',minWidth:270},
-  albumAdminMeta:{color:c.aqua,fontSize:11,fontWeight:'800',marginTop:6},
+  albumAdminCard:{flexDirection:'row',alignItems:'center',gap:13,borderWidth:1,borderColor:'#234C43',backgroundColor:'#1D2228',borderRadius:15,padding:12,flexGrow:1,flexBasis:'46%',minWidth:270},
+  albumAdminMeta:{color:c.aqua,fontSize:12,fontWeight:'800',marginTop:6},
   referenceSummary:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:14,flexWrap:'wrap',marginTop:14},
   referenceText:{flex:1,minWidth:240},
-  referencesInfo:{borderRadius:15,backgroundColor:'#12352F',padding:15,flexDirection:'row',alignItems:'center',gap:15,marginBottom:16},
+  referencesInfo:{borderRadius:15,backgroundColor:'#22332E',padding:15,flexDirection:'row',alignItems:'center',gap:15,marginBottom:16},
   referencesCount:{fontSize:31,color:c.aqua,fontWeight:'900'},
   referenceActions:{marginBottom:15,gap:12,alignItems:'flex-start'},
   referenceDetails:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10},
   columns:{gap:16},column:{flex:1,minWidth:0},
   barChart:{height:192,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-around',gap:8,marginVertical:8},
   barColumn:{flex:1,alignItems:'center',justifyContent:'flex-end',height:'100%'},
-  barTrack:{width:'75%',maxWidth:42,height:164,justifyContent:'flex-end',backgroundColor:'#122E2C',borderRadius:8,overflow:'hidden'},
+  barTrack:{width:'75%',maxWidth:42,height:164,justifyContent:'flex-end',backgroundColor:'#252C31',borderRadius:8,overflow:'hidden'},
   bar:{backgroundColor:c.aqua,width:'100%',borderRadius:8},
-  barLabel:{color:c.muted,fontSize:10,marginTop:7},
+  barLabel:{color:c.muted,fontSize:12,marginTop:7},
   genreStat:{flexDirection:'row',justifyContent:'space-between',gap:14,alignItems:'center',paddingVertical:11,borderBottomWidth:1,borderColor:'#1D413A'},
-  genreBreakdown:{fontSize:11,color:c.muted,marginTop:5},
+  genreBreakdown:{fontSize:12,color:c.muted,marginTop:5},
   catalogSubheading:{fontSize:16,color:c.aqua,fontWeight:'900',marginBottom:10},
   item:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:12,paddingVertical:15,borderBottomWidth:1,borderBottomColor:'#1D413A'},
-  itemIcon:{width:42,height:42,borderRadius:11,backgroundColor:'#15443F',alignItems:'center',justifyContent:'center'},
+  itemIcon:{width:42,height:42,borderRadius:11,backgroundColor:'#243E37',alignItems:'center',justifyContent:'center'},
   itemIconText:{fontSize:21,color:c.aqua},
   itemBody:{flexGrow:1,flexShrink:1,flexBasis:180,minWidth:100},
   itemTitle:{fontSize:14,color:c.ink,fontWeight:'800'},
-  itemDescription:{fontSize:12,color:c.muted,marginTop:4,lineHeight:19},
+  itemDescription:{fontSize:14,color:c.muted,marginTop:4,lineHeight:19},
   actions:{flexDirection:'row',gap:8,alignItems:'center',flexWrap:'wrap',marginVertical:6},
   status:{borderRadius:30,borderColor:'#71564A',borderWidth:1,backgroundColor:'#362823',paddingHorizontal:9,paddingVertical:5},
   statusActive:{borderColor:'#2B947A',backgroundColor:'#104335'},
-  statusText:{fontSize:11,fontWeight:'800',color:'#FFC4AE'},
+  statusText:{fontSize:12,fontWeight:'800',color:'#FFC4AE'},
   statusTextActive:{color:'#82F5D2'},
   button:{backgroundColor:c.aqua,paddingHorizontal:16,paddingVertical:12,borderRadius:12,alignItems:'center',justifyContent:'center',minHeight:43,overflow:'hidden'},
   buttonSecondary:{backgroundColor:'#102E2B',borderWidth:1,borderColor:'#318B77'},
   buttonDanger:{backgroundColor:'#3C242A',borderWidth:1,borderColor:'#A96672'},
   buttonCompact:{paddingVertical:9,paddingHorizontal:12,minHeight:37},
-  buttonText:{fontSize:13,color:'#012B24',fontWeight:'900',textAlign:'center'},
+  buttonText:{fontSize:14,color:'#012B24',fontWeight:'900',textAlign:'center'},
   secondaryText:{color:c.aqua},dangerText:{color:'#FFAFBB'},
   disabled:{opacity:.55},
   field:{marginBottom:14},
-  fieldLabel:{color:c.ink,fontSize:12,fontWeight:'800',marginBottom:7},
-  input:{backgroundColor:'#071516',color:c.ink,borderWidth:1,borderColor:'#2A6157',borderRadius:12,paddingVertical:13,paddingHorizontal:14,minHeight:48},
+  fieldLabel:{color:c.ink,fontSize:14,fontWeight:'800',marginBottom:7},
+  input:{backgroundColor:'#111519',color:c.ink,borderWidth:1,borderColor:'#38434A',borderRadius:12,paddingVertical:13,paddingHorizontal:14,minHeight:48},
   permissions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginVertical:12},
   permission:{borderWidth:1,borderColor:'#24534A',borderRadius:12,paddingHorizontal:12,paddingVertical:10,backgroundColor:'#0D2825'},
   permissionActive:{borderColor:c.aqua,backgroundColor:'#11473D'},
-  permissionText:{color:c.muted,fontSize:12,fontWeight:'700'},
+  permissionText:{color:c.muted,fontSize:14,fontWeight:'700'},
   noData:{alignItems:'center',padding:28,gap:11},
   noDataIcon:{fontSize:32,color:c.aqua},
   center:{alignItems:'center',padding:45,gap:15},
   error:{backgroundColor:'#41232A',borderWidth:1,borderColor:'#8F4355',padding:13,borderRadius:13,marginBottom:17},
-  errorText:{color:'#FFD5DD',fontSize:13,lineHeight:21},
+  errorText:{color:'#FFD5DD',fontSize:14,lineHeight:21},
   notice:{backgroundColor:'#123D34',borderWidth:1,borderColor:'#2D947B',padding:13,borderRadius:13,marginBottom:17},
-  noticeText:{color:'#B2FFE8',fontSize:13},
-  search:{minHeight:49,backgroundColor:'#0B2626',color:c.ink,borderRadius:13,borderWidth:1,borderColor:c.border,paddingHorizontal:15,marginBottom:16},
-  footer:{textAlign:'center',fontSize:11,color:'#789B94',paddingVertical:20}
+  noticeText:{color:'#B2FFE8',fontSize:14},
+  search:{minHeight:49,backgroundColor:'#1B2025',color:c.ink,borderRadius:13,borderWidth:1,borderColor:c.border,paddingHorizontal:15,marginBottom:16},
+  footer:{textAlign:'center',fontSize:12,color:'#789B94',paddingVertical:20}
 });
+

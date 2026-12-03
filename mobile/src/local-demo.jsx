@@ -22,7 +22,8 @@ export default function LocalDemo(){
 const styles=StyleSheet.create({
   panel:{backgroundColor:'#102625',borderWidth:1,borderColor:'#2d7467',borderRadius:18,padding:24},
   title:{color:c.ink,fontSize:17,fontWeight:'900',marginBottom:12},
-  info:{color:c.muted,fontSize:13,lineHeight:22},
+  info:{color:c.muted,fontSize:14,lineHeight:22},
   button:{backgroundColor:c.aqua,padding:14,borderRadius:12,marginTop:22,alignSelf:'flex-start'},
   buttonText:{color:'#012a24',fontWeight:'900'}
 });
+

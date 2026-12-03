@@ -124,22 +124,23 @@ export const useLibrary=()=>useContext(Context)||none;
 
 const styles=StyleSheet.create({
   backdrop:{flex:1,backgroundColor:'rgba(0,6,8,.72)',alignItems:'center',justifyContent:'center',padding:18},
-  sheet:{width:'100%',maxWidth:430,backgroundColor:'#0A171B',borderRadius:22,borderWidth:1,borderColor:'#1F5750',padding:20,overflow:'hidden',
+  sheet:{width:'100%',maxWidth:430,backgroundColor:'#1A1E23',borderRadius:22,borderWidth:1,borderColor:'#1F5750',padding:20,overflow:'hidden',
     ...Platform.select({web:{boxShadow:'0 24px 70px rgba(0,0,0,.65)'},default:{elevation:12}})},
   sheetHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:6},
   sheetTitle:{color:c.ink,fontSize:19,fontWeight:'900'},
   sheetClose:{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:'#13272B'},
-  sheetSong:{color:'#8FB8B1',fontSize:12,marginBottom:14,marginTop:4},
+  sheetSong:{color:'#8FB8B1',fontSize:14,marginBottom:14,marginTop:4},
   option:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:10,paddingHorizontal:8,borderRadius:12},
   optionIcon:{width:42,height:42,borderRadius:11,backgroundColor:'#103632',alignItems:'center',justifyContent:'center'},
-  optionName:{color:c.ink,fontWeight:'800',fontSize:14},optionMeta:{color:'#8FB8B1',fontSize:11,marginTop:3},
+  optionName:{color:c.ink,fontWeight:'800',fontSize:14},optionMeta:{color:'#8FB8B1',fontSize:12,marginTop:3},
   newRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:10,padding:13,borderRadius:13,borderWidth:1,borderColor:'#276B61',borderStyle:'dashed',justifyContent:'center'},
-  newText:{color:c.aqua,fontWeight:'900',fontSize:13},
-  input:{marginTop:14,minHeight:50,borderRadius:13,borderWidth:1,borderColor:'#2B6B61',backgroundColor:'#06100F',color:c.ink,paddingHorizontal:15,fontSize:14},
+  newText:{color:c.aqua,fontWeight:'900',fontSize:14},
+  input:{marginTop:14,minHeight:50,borderRadius:13,borderWidth:1,borderColor:'#2B6B61',backgroundColor:'#101214',color:c.ink,paddingHorizontal:15,fontSize:14},
   create:{marginTop:14,minHeight:50,borderRadius:25,alignItems:'center',justifyContent:'center'},
   createText:{color:'#00322B',fontWeight:'900',fontSize:14},
   toastWrap:{position:'absolute',left:0,right:0,bottom:120,alignItems:'center',zIndex:9999},
   toast:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:12,paddingHorizontal:18,borderRadius:26,backgroundColor:'#0D2A28',borderWidth:1,borderColor:'#2AF2D0',
     ...Platform.select({web:{boxShadow:'0 10px 34px rgba(0,0,0,.55)'},default:{elevation:10}})},
-  toastText:{color:c.ink,fontWeight:'800',fontSize:13}
+  toastText:{color:c.ink,fontWeight:'800',fontSize:14}
 });
+

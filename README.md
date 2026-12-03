@@ -1,3 +1,5 @@
+> **Interfaz Fresh:** nueva experiencia visual en Web, Android y administración, con destacados interactivos, carruseles, controles por teclado y superficies grafito/menta. Consulta [los cambios y cómo actualizar](docs/INTERFAZ_FRESH.md).
+
 > **Actualización 0.6 — Acceso unificado:** un solo login en Expo Web y Android. Las cuentas musicales entran al catálogo; empleados, administradores y superadministradores entran al panel integrado, limitado por permisos del servidor. Ya no es necesario iniciar Vite en el puerto 5173 para el uso habitual. Consulta `docs/ACCESO_POR_ROL.md`.
 
 > **Actualización 0.4 (Dashboard de estadísticas):** fondo negro grafito, tarjetas negras con borde verde aqua, gráficas de actividad real de MongoDB, distribución por género, objetivos de catálogo, actividad administrativa y accesos rápidos. Requiere reemplazar el archivo `backend/src/server.js` además de `admin/src/` porque se amplió la respuesta de `/api/admin/stats`. Ver `docs/CAMBIOS_0.4.md`.
@@ -174,3 +176,4 @@ cd mobile; npx expo-doctor
 ```
 
 **Licencia:** código de demostración del proyecto; no contiene archivos musicales ni licencia de derechos de terceros.
+

@@ -127,18 +127,19 @@ const styles=StyleSheet.create({
   tabs:{flexDirection:'row',flexWrap:'wrap',gap:3,marginBottom:25},
   statsRow:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10,marginBottom:22,marginTop:-8},
   stat:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:9,paddingHorizontal:14,borderRadius:16,backgroundColor:'rgba(255,255,255,.04)',borderWidth:1,borderColor:'rgba(42,242,208,.16)'},
-  statNumber:{color:c.ink,fontWeight:'900',fontSize:15},statLabel:{color:ink.muted,fontSize:12,fontWeight:'700'},
+  statNumber:{color:c.ink,fontWeight:'900',fontSize:15},statLabel:{color:ink.muted,fontSize:14,fontWeight:'700'},
   artistFollowGrid:{flexDirection:'row',flexWrap:'wrap',gap:13},
-  artistFollowCard:{backgroundColor:'rgba(14,28,33,.72)',borderRadius:18,borderWidth:1,borderColor:'rgba(42,242,208,.16)',padding:15,flexDirection:'row',alignItems:'center',gap:17,flexBasis:'44%',flexGrow:1,minWidth:238},
+  artistFollowCard:{backgroundColor:'rgba(29,33,38,.8)',borderRadius:18,borderWidth:1,borderColor:'rgba(42,242,208,.16)',padding:15,flexDirection:'row',alignItems:'center',gap:17,flexBasis:'44%',flexGrow:1,minWidth:238},
   artistFollowArtwork:{position:'relative',paddingRight:8,paddingBottom:7},
   artistFollowLogo:{position:'absolute',right:0,bottom:0},
   artistFollowName:{fontSize:15,fontWeight:'900',color:c.ink},
-  artistFollowLabel:{fontSize:11,fontWeight:'800',color:c.aqua,marginTop:6},
+  artistFollowLabel:{fontSize:12,fontWeight:'800',color:c.aqua,marginTop:6},
   createCard:{backgroundColor:ink.panel,borderWidth:1,borderColor:'rgba(42,242,208,.35)',borderRadius:22,padding:22,marginBottom:27,maxWidth:660,overflow:'hidden'},
-  createTitle:{color:c.ink,fontWeight:'900',fontSize:21},createSub:{color:ink.muted,fontSize:12,marginTop:7,marginBottom:16},
+  createTitle:{color:c.ink,fontWeight:'900',fontSize:21},createSub:{color:ink.muted,fontSize:14,marginTop:7,marginBottom:16},
   input:{minHeight:49,backgroundColor:ink.bg,borderColor:ink.border,borderWidth:1,borderRadius:12,color:c.ink,paddingHorizontal:15,paddingVertical:12},
   actions:{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:15,flexWrap:'wrap'},cancel:{padding:13,backgroundColor:'#1B2B2E',borderRadius:11},submit:{paddingHorizontal:16,paddingVertical:13,backgroundColor:c.aqua,borderRadius:11},
   submitText:{fontWeight:'900',color:'#002C26'},notice:{color:c.aqua,fontWeight:'800',marginBottom:15},
   creator:{flexDirection:'row',alignItems:'center',gap:16,padding:20,borderRadius:22,backgroundColor:'#08191B',borderWidth:1,borderColor:'rgba(42,242,208,.3)',marginTop:15,overflow:'hidden'},
-  creatorIcon:{width:54,height:54,borderRadius:15,alignItems:'center',justifyContent:'center'},creatorTitle:{fontWeight:'900',color:c.ink,fontSize:15},creatorSub:{fontSize:12,color:ink.muted,marginTop:6,lineHeight:18}
+  creatorIcon:{width:54,height:54,borderRadius:15,alignItems:'center',justifyContent:'center'},creatorTitle:{fontWeight:'900',color:c.ink,fontSize:15},creatorSub:{fontSize:14,color:ink.muted,marginTop:6,lineHeight:18}
 });
+

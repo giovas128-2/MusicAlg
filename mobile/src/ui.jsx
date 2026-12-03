@@ -7,10 +7,10 @@ import {useShell} from './shell-context';
 import {Hoverable} from './design';
 import Icon from './icons';
 
-const rose=require('../assets/rose.jpg');
+
 
 // Superficie responsiva compartida por Android, tablets y Expo Web.
-// El fondo (luz aqua + rosa) es decorativo y nunca intercepta toques.
+// Los acentos de fondo son decorativos y nunca interceptan toques.
 export function MusicScreen({children,contentContainerStyle,scroll=true,innerMaxWidth=1120}){
   const {width}=useWindowDimensions();
   const {desktop}=useShell();
@@ -20,10 +20,7 @@ export function MusicScreen({children,contentContainerStyle,scroll=true,innerMax
   const container=[styles.content,{paddingHorizontal:pad,paddingTop:top,paddingBottom:desktop?44:190},contentContainerStyle];
   const inner=[styles.contentInner,{maxWidth:innerMaxWidth}];
   return <View style={styles.root}>
-    <Image pointerEvents="none" source={rose} resizeMode="cover" style={styles.rose}/>
-    <LinearGradient pointerEvents="none" colors={['rgba(42,242,208,.22)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:0,y:1}} style={styles.glow}/>
-    <LinearGradient pointerEvents="none" colors={['rgba(14,140,160,.18)','rgba(14,140,160,0)']} start={{x:1,y:0}} end={{x:0,y:0}} style={styles.glow}/>
-    <LinearGradient pointerEvents="none" colors={['rgba(5,12,15,.1)','rgba(5,12,15,.9)','#050C0F']} locations={[0,.72,1]} style={styles.glow}/>
+    <LinearGradient pointerEvents="none" colors={['rgba(143,119,214,.09)','rgba(16,18,20,0)']} start={{x:1,y:0}} end={{x:0,y:1}} style={styles.glow}/>
     {scroll
       ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={container}>
           <View style={inner}>{children}</View>
@@ -65,14 +62,14 @@ export function Tag({children,active,onPress}){
 }
 
 const styles=StyleSheet.create({
-  root:{flex:1,backgroundColor:'#050C0F',overflow:'hidden'},
+  root:{flex:1,backgroundColor:'#101214',overflow:'hidden'},
   rose:{position:'absolute',top:0,left:0,right:0,width:'100%',height:460,opacity:.2},
   glow:{position:'absolute',top:0,left:0,right:0,height:460},
   content:{flexGrow:1},
   fixedContent:{flex:1,paddingBottom:25},
   contentInner:{width:'100%',alignSelf:'center',minWidth:0},
   panel:{
-    backgroundColor:'rgba(9,22,26,.9)',borderWidth:1,borderColor:'rgba(42,242,208,.16)',
+    backgroundColor:'rgba(24,28,33,.97)',borderWidth:1,borderColor:'rgba(42,242,208,.16)',
     borderRadius:24,padding:22,marginBottom:17,
     ...Platform.select({web:{boxShadow:'0 18px 50px rgba(0,0,0,.45)'},default:{elevation:4}})
   },
@@ -86,8 +83,9 @@ const styles=StyleSheet.create({
   buttonSecondary:{paddingHorizontal:22,paddingVertical:15,alignItems:'center',justifyContent:'center',borderRadius:28,minHeight:54,borderWidth:1,borderColor:c.aqua},
   buttonText:{color:'#012C27',fontWeight:'900',fontSize:15,textAlign:'center'},
   buttonTextSecondary:{color:c.aqua,fontWeight:'900',fontSize:15,textAlign:'center'},
-  chip:{paddingHorizontal:17,paddingVertical:11,backgroundColor:'#101F24',borderWidth:1,borderColor:'#22464A',borderRadius:28,marginRight:8,marginBottom:5,minHeight:43,justifyContent:'center'},
+  chip:{paddingHorizontal:17,paddingVertical:11,backgroundColor:'#23272D',borderWidth:1,borderColor:'#353C44',borderRadius:28,marginRight:8,marginBottom:5,minHeight:43,justifyContent:'center'},
   chipSelected:{backgroundColor:c.aqua,borderColor:c.aqua},
-  chipText:{color:c.ink,fontWeight:'700',fontSize:13},
+  chipText:{color:c.ink,fontWeight:'700',fontSize:14},
   chipTextSelected:{color:'#052623'}
 });
+

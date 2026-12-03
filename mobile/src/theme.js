@@ -1,14 +1,15 @@
-// Colores oficiales MusicAlg (aqua + negro). Alias antiguos conservados por compatibilidad.
+// MusicAlg · graphite, mint and colorful editorial artwork.
+// Existing aqua/purple aliases remain compatible with every screen.
 export const colors = {
- aqua:'#2AF2D0',aquaStrong:'#00DDB9',purple:'#2AF2D0',bg:'#041113',surface:'#0C2426',surface2:'#123234',
- lavender:'#103331',white:'#FFFFFF',ink:'#F3FFFC',muted:'#A1BFBA',border:'#245451',danger:'#FF8194',charcoal:'#07191B'
+ aqua:'#6BF5CF',aquaStrong:'#35DDB1',purple:'#BCA4FA',bg:'#101214',surface:'#191C20',surface2:'#23272D',
+ lavender:'#29233E',white:'#FFFFFF',ink:'#F7F8FA',muted:'#A8AFBA',border:'#30353C',danger:'#FF8194',charcoal:'#0A0C0E',
+ coral:'#FFAB91',lilac:'#BCA4FA'
 };
-// Degradados reutilizables (expo-linear-gradient).
 export const gradients = {
- aqua:['#6BFFE9','#1DE0C3'],          // botones principales
- aquaDeep:['#19D8BC','#0B8F86'],
- glow:['rgba(42,242,208,.34)','rgba(42,242,208,0)'],
- panel:['#0E2025','#0A1519'],
- hero:['#0F4A47','#082428','#050C0F']
+ aqua:['#8BF8DA','#4BE3B7'],
+ aquaDeep:['#6BF5CF','#30AA91'],
+ glow:['rgba(107,245,207,.16)','rgba(107,245,207,0)'],
+ panel:['#23272D','#191C20'],
+ hero:['#33364C','#203B3A','#14191D']
 };
 export const radii = {sm:10,md:14,lg:20,xl:28,pill:999};

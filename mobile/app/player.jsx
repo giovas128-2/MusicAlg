@@ -17,7 +17,7 @@ export default function Player(){
   const {song,status,toggle,previous,next,seek,queue,shuffle,repeat,volume,toggleShuffle,cycleRepeat,setVolume}=useMusicPlayer();
   const {favorites,toggleFavorite,openPicker}=useLibrary();
   const {width}=useWindowDimensions();
-  const desktop=width>=880;
+  const desktop=width>=1180;
   const [error,setError]=useState('');
   const [drag,setDrag]=useState(null);
   if(ready&&!token)return <Redirect href="/login"/>;
@@ -37,7 +37,7 @@ export default function Player(){
       <Icon name="down" size={18} color={c.aqua}/><Text style={styles.backText}>Volver a MusicAlg</Text>
     </Hoverable>
     <ErrorText message={error}/>
-    <View style={[styles.stage,desktop&&styles.stageDesktop]}>
+    <View style={[styles.stage,width<500&&{padding:16},desktop&&styles.stageDesktop]}>
       <LinearGradient colors={['rgba(42,242,208,.26)','rgba(8,38,42,.5)','rgba(5,12,15,0)']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
       <View style={styles.artColumn}>
         <View style={[styles.coverGlow,playing&&styles.coverGlowOn]}>
@@ -58,18 +58,18 @@ export default function Player(){
         <Slider value={current} max={length} height={7} label="Posición de reproducción"
           onSlide={x=>setDrag(x)} onChange={x=>{setDrag(null);seek(x*length).catch(e=>setError(e.message));}}/>
         <View style={styles.times}><Text style={styles.time}>{duration(shown)}</Text><Text style={styles.time}>{duration(length)}</Text></View>
-        <View style={styles.controls}>
-          <IconButton name="shuffle" size={46} iconSize={20} active={shuffle} onPress={toggleShuffle} label="Aleatorio"/>
-          <IconButton name="prev" size={54} iconSize={26} onPress={()=>skip(previous)} label="Canción anterior"/>
-          <PlayFab size={78} playing={playing} onPress={toggle}/>
-          <IconButton name="next" size={54} iconSize={26} onPress={()=>skip(next)} label="Siguiente canción"/>
+        <View style={[styles.controls,width<500&&{gap:4}]}>
+          <IconButton name="shuffle" size={width<500?40:46} iconSize={20} active={shuffle} onPress={toggleShuffle} label="Aleatorio"/>
+          <IconButton name="prev" size={width<500?44:54} iconSize={26} onPress={()=>skip(previous)} label="Canción anterior"/>
+          <PlayFab size={width<500?60:78} playing={playing} onPress={toggle}/>
+          <IconButton name="next" size={width<500?44:54} iconSize={26} onPress={()=>skip(next)} label="Siguiente canción"/>
           <View>
-            <IconButton name="repeat" size={46} iconSize={20} active={repeat!=='off'} onPress={cycleRepeat} label={`Repetir: ${repeat==='off'?'desactivado':repeat==='all'?'cola':'una'}`}/>
+            <IconButton name="repeat" size={width<500?40:46} iconSize={20} active={repeat!=='off'} onPress={cycleRepeat} label={`Repetir: ${repeat==='off'?'desactivado':repeat==='all'?'cola':'una'}`}/>
             {repeat==='one'&&<View pointerEvents="none" style={styles.one}><Text style={styles.oneText}>1</Text></View>}
           </View>
         </View>
         <View style={styles.volumeRow}>
-          <Icon name={volume===0?'mute':'volume'} size={18} color="#9DC1BA"/>
+          <Icon name={volume===0?'mute':'volume'} size={18} color="#A4ADB8"/>
           <Slider style={{width:170}} value={volume} max={1} onChange={x=>setVolume(x)} onSlide={x=>setVolume(x)} label="Volumen"/>
         </View>
         <View style={styles.actions}>
@@ -84,8 +84,8 @@ export default function Player(){
   </MusicScreen>;
 }
 const styles=StyleSheet.create({
-  back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10,marginBottom:16},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
-  stage:{gap:28,marginBottom:38,padding:26,borderRadius:30,borderWidth:1,borderColor:'rgba(42,242,208,.2)',overflow:'hidden',backgroundColor:'rgba(8,22,26,.7)'},
+  back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10,marginBottom:16},backText:{color:c.aqua,fontWeight:'850',fontSize:14},
+  stage:{gap:28,marginBottom:38,padding:26,borderRadius:30,borderWidth:1,borderColor:'rgba(42,242,208,.2)',overflow:'hidden',backgroundColor:'rgba(24,28,33,.9)'},
   stageDesktop:{flexDirection:'row',alignItems:'center',gap:56,padding:40},
   artColumn:{width:'100%',maxWidth:440,alignSelf:'center',flexShrink:1},
   coverGlow:{borderRadius:26,...(web?{boxShadow:'0 30px 80px rgba(0,0,0,.65)',transitionProperty:'box-shadow, transform',transitionDuration:'400ms'}:{elevation:14})},
@@ -93,13 +93,14 @@ const styles=StyleSheet.create({
   cover:{width:'100%',height:undefined,aspectRatio:1,borderRadius:26},
   details:{flex:1,minWidth:0,justifyContent:'center'},
   kicker:{flexDirection:'row',alignItems:'center',gap:9,alignSelf:'flex-start',paddingVertical:6,paddingHorizontal:13,borderRadius:15,backgroundColor:'rgba(42,242,208,.1)',borderWidth:1,borderColor:'rgba(42,242,208,.3)',marginBottom:20},
-  kickerText:{fontSize:10.5,color:c.aqua,letterSpacing:1.9,fontWeight:'900'},
+  kickerText:{fontSize:12,color:c.aqua,letterSpacing:1.9,fontWeight:'900'},
   trackTitleRow:{flexDirection:'row',alignItems:'center',gap:14,marginBottom:26},
   title:{color:c.ink,fontSize:38,lineHeight:42,fontWeight:'900',letterSpacing:-1.2},
   artist:{color:'#A9CBC5',fontSize:15,marginTop:9,fontWeight:'600'},
-  times:{flexDirection:'row',justifyContent:'space-between',marginTop:4},time:{fontSize:12,color:ink.muted,fontWeight:'700'},
+  times:{flexDirection:'row',justifyContent:'space-between',marginTop:4},time:{fontSize:14,color:ink.muted,fontWeight:'700'},
   controls:{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:20,marginTop:18,marginBottom:22,flexWrap:'wrap'},
   one:{position:'absolute',right:2,top:4,width:15,height:15,borderRadius:8,backgroundColor:c.aqua,alignItems:'center',justifyContent:'center'},oneText:{color:'#00302A',fontSize:9,fontWeight:'900'},
   volumeRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12,marginBottom:22},
   actions:{flexDirection:'row',gap:12,justifyContent:'center',flexWrap:'wrap'}
 });
+

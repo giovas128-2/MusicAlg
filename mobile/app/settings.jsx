@@ -82,11 +82,11 @@ export default function Settings(){
 }
 const styles=StyleSheet.create({
   groupTitle:{color:c.ink,fontSize:19,fontWeight:'900',marginBottom:12,letterSpacing:-.3},
-  group:{borderRadius:20,backgroundColor:'rgba(14,28,33,.72)',borderWidth:1,borderColor:'rgba(42,242,208,.14)',overflow:'hidden'},
+  group:{borderRadius:20,backgroundColor:'rgba(29,33,38,.8)',borderWidth:1,borderColor:'rgba(42,242,208,.14)',overflow:'hidden'},
   row:{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:16,paddingHorizontal:16,borderBottomWidth:1,borderBottomColor:'rgba(42,242,208,.09)'},
   rowLast:{borderBottomWidth:0},
   rowIcon:{width:40,height:40,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(42,242,208,.1)',borderWidth:1,borderColor:'rgba(42,242,208,.2)'},
-  rowTitle:{color:c.ink,fontWeight:'900',fontSize:14.5},rowText:{color:ink.muted,fontSize:12.5,lineHeight:19,marginTop:4},
+  rowTitle:{color:c.ink,fontWeight:'900',fontSize:14.5},rowText:{color:ink.muted,fontSize:14,lineHeight:19,marginTop:4},
   switch:{width:52,height:30,borderRadius:15,backgroundColor:'rgba(255,255,255,.14)',padding:3,justifyContent:'center'},
   switchOn:{backgroundColor:c.aqua},
   knob:{width:24,height:24,borderRadius:12,backgroundColor:'#fff',...(web?{transitionProperty:'transform',transitionDuration:'160ms'}:{})},
@@ -95,3 +95,4 @@ const styles=StyleSheet.create({
   signOut:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10,borderWidth:1,borderColor:'rgba(255,129,148,.4)',borderRadius:26,minHeight:50,paddingHorizontal:24,backgroundColor:'rgba(255,129,148,.07)'},
   signOutText:{color:'#FFBCC7',fontWeight:'900',fontSize:14}
 });
+

@@ -66,13 +66,14 @@ export default function SongDetail(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:14},
  actions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:12,marginTop:20},
  qrCard:{padding:24,borderRadius:24,backgroundColor:'#08191B',borderWidth:1,borderColor:'rgba(42,242,208,.25)',marginBottom:18,overflow:'hidden',gap:20,alignItems:'center'},
  qrFrame:{padding:12,borderRadius:18,backgroundColor:'#FFFFFF',...(Platform.OS==='web'?{boxShadow:'0 14px 40px rgba(0,0,0,.5), 0 0 40px rgba(42,242,208,.18)'}:{elevation:8})},
  qrImage:{width:190,height:190,backgroundColor:'#FFFFFF',borderRadius:8},
  qrTitle:{fontWeight:'900',color:c.ink,fontSize:22,marginTop:12},
- qrCaption:{color:ink.muted,fontSize:13,lineHeight:21,marginTop:8,maxWidth:520},
- artistLink:{flexDirection:'row',alignItems:'center',gap:12,padding:18,backgroundColor:'rgba(14,28,33,.72)',borderRadius:18,borderWidth:1,borderColor:'rgba(42,242,208,.16)'},
+ qrCaption:{color:ink.muted,fontSize:14,lineHeight:21,marginTop:8,maxWidth:520},
+ artistLink:{flexDirection:'row',alignItems:'center',gap:12,padding:18,backgroundColor:'rgba(29,33,38,.8)',borderRadius:18,borderWidth:1,borderColor:'rgba(42,242,208,.16)'},
  artistLinkText:{color:c.ink,fontWeight:'900',fontSize:14}
 });
+

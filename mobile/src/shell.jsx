@@ -49,12 +49,12 @@ function useNowPlaying(){
 function Controls({m,size=1}){
   const idle=!m.title;
   return <View style={{flexDirection:'row',alignItems:'center',gap:size>1?18:14}}>
-    <IconButton name="shuffle" size={34} iconSize={17} active={m.shuffle} onPress={m.onShuffle} label="Aleatorio" style={{borderWidth:0,backgroundColor:'transparent'}} color={m.shuffle?c.aqua:'#9DC1BA'}/>
+    <IconButton name="shuffle" size={34} iconSize={17} active={m.shuffle} onPress={m.onShuffle} label="Aleatorio" style={{borderWidth:0,backgroundColor:'transparent'}} color={m.shuffle?c.aqua:'#A4ADB8'}/>
     <IconButton name="prev" size={36} iconSize={19} onPress={m.previous} label="Anterior" style={{borderWidth:0,backgroundColor:'transparent'}}/>
     <PlayFab size={46} playing={m.playing} onPress={idle?undefined:m.toggle}/>
     <IconButton name="next" size={36} iconSize={19} onPress={m.next} label="Siguiente" style={{borderWidth:0,backgroundColor:'transparent'}}/>
     <View>
-      <IconButton name="repeat" size={34} iconSize={17} active={m.repeat!=='off'} onPress={m.onRepeat} label="Repetir" style={{borderWidth:0,backgroundColor:'transparent'}} color={m.repeat!=='off'?c.aqua:'#9DC1BA'}/>
+      <IconButton name="repeat" size={34} iconSize={17} active={m.repeat!=='off'} onPress={m.onRepeat} label="Repetir" style={{borderWidth:0,backgroundColor:'transparent'}} color={m.repeat!=='off'?c.aqua:'#A4ADB8'}/>
       {m.repeat==='one'&&<View pointerEvents="none" style={styles.repeatOne}><Text style={styles.repeatOneText}>1</Text></View>}
     </View>
   </View>;
@@ -88,12 +88,12 @@ function DesktopBar(){
       </View>
     </View>
     <View style={styles.barRight}>
-      <IconButton name="queue" size={36} iconSize={18} onPress={()=>router.push(m.open)} label="Abrir reproductor" style={{borderWidth:0,backgroundColor:'transparent'}} color="#9DC1BA"/>
+      <IconButton name="queue" size={36} iconSize={18} onPress={()=>router.push(m.open)} label="Abrir reproductor" style={{borderWidth:0,backgroundColor:'transparent'}} color="#A4ADB8"/>
       {m.setVolume&&<>
-        <IconButton name={m.volume===0?'mute':'volume'} size={36} iconSize={18} onPress={()=>m.setVolume(m.volume===0?1:0)} label="Silenciar" style={{borderWidth:0,backgroundColor:'transparent'}} color="#9DC1BA"/>
+        <IconButton name={m.volume===0?'mute':'volume'} size={36} iconSize={18} onPress={()=>m.setVolume(m.volume===0?1:0)} label="Silenciar" style={{borderWidth:0,backgroundColor:'transparent'}} color="#A4ADB8"/>
         {width>=1180&&<Slider style={{width:104}} value={m.volume} max={1} onChange={x=>m.setVolume(x)} onSlide={x=>m.setVolume(x)} label="Volumen"/>}
       </>}
-      <IconButton name="expand" size={36} iconSize={17} onPress={()=>router.push(m.open)} disabled={idle} label="Pantalla completa" style={{borderWidth:0,backgroundColor:'transparent'}} color="#9DC1BA"/>
+      <IconButton name="expand" size={36} iconSize={17} onPress={()=>router.push(m.open)} disabled={idle} label="Pantalla completa" style={{borderWidth:0,backgroundColor:'transparent'}} color="#A4ADB8"/>
     </View>
   </View>;
 }
@@ -121,7 +121,7 @@ function NavItem({icon,label,selected,onPress,badge}){
   return <Hoverable onPress={onPress} accessibilityState={{selected}} hoverStyle={!selected&&{backgroundColor:'rgba(255,255,255,.05)'}}
     style={[styles.navItem,selected&&styles.navItemOn]}>
     {selected&&<View style={styles.navAccent}/>}
-    <Icon name={icon} size={20} color={selected?c.aqua:'#A9C6C1'}/>
+    <Icon name={icon} size={20} color={selected?c.aqua:'#A8AFBA'}/>
     <Text style={[styles.navLabel,selected&&{color:c.ink}]}>{label}</Text>
     {!!badge&&<View style={styles.navBadge}><Text style={styles.navBadgeText}>{badge}</Text></View>}
   </Hoverable>;
@@ -161,7 +161,7 @@ function Sidebar({path}){
     <Hoverable onPress={()=>router.navigate('/(tabs)/profile')} hoverStyle={{backgroundColor:'rgba(255,255,255,.06)'}} style={styles.identity}>
       <LinearGradient colors={gradients.aquaDeep} style={styles.avatar}><Text style={styles.avatarText}>{user?.nombre?.charAt(0)?.toUpperCase()||'M'}</Text></LinearGradient>
       <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={styles.userName}>{user?.nombre||'Usuario'}</Text><Text style={styles.userRole}>Oyente MusicAlg</Text></View>
-      <Icon name="sliders" size={17} color="#8DB3AC"/>
+      <Icon name="sliders" size={17} color="#A4ADB8"/>
     </Hoverable>
   </View>;
 }
@@ -187,6 +187,7 @@ function TopBar({path}){
     setText(value);clearTimeout(timer.current);
     timer.current=setTimeout(()=>go(value),500);
   };
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
   const logout=async()=>{setMenu(false);await signOut();router.replace('/login');};
   return <View style={styles.top}>
     <View style={{flexDirection:'row',gap:8}}>
@@ -194,11 +195,11 @@ function TopBar({path}){
       <IconButton name="right" size={38} iconSize={18} onPress={()=>router.navigate('/(tabs)')} label="Inicio" style={{opacity:.9}}/>
     </View>
     <View style={styles.search}>
-      <Icon name="search" size={18} color="#8DB3AC"/>
+      <Icon name="search" size={18} color="#A4ADB8"/>
       <TextInput value={text} onChangeText={change} onSubmitEditing={()=>go(text)} returnKeyType="search"
-        placeholder="Buscar artistas, canciones, álbumes o playlists…" placeholderTextColor="#7FA39C" accessibilityLabel="Buscar"
+        placeholder="Buscar artistas, canciones, álbumes o playlists…" placeholderTextColor="#A4ADB8" accessibilityLabel="Buscar"
         style={[styles.searchInput,web&&{outlineStyle:'none'}]}/>
-      {!!text&&<Hoverable onPress={()=>{setText('');clearTimeout(timer.current);}} accessibilityLabel="Borrar búsqueda"><Icon name="close" size={16} color="#8DB3AC"/></Hoverable>}
+      {!!text&&<Hoverable onPress={()=>{setText('');clearTimeout(timer.current);if(path==='/search')go('');}} accessibilityLabel="Borrar búsqueda"><Icon name="close" size={16} color="#A4ADB8"/></Hoverable>}
     </View>
     <View style={{flex:1}}/>
     <View>
@@ -248,7 +249,7 @@ export default function AppShell({children}){
     <View style={styles.frame}>
       <View style={{flex:1,flexDirection:'row',minHeight:0}}>
         <Sidebar path={path}/>
-        <View style={{flex:1,minWidth:0}}><TopBar path={path}/><View style={{flex:1,minHeight:0}}>{children}</View></View>
+        <View style={styles.mainPanel}><TopBar path={path}/><View style={{flex:1,minHeight:0}}>{children}</View></View>
       </View>
       <DesktopBar/>
     </View>
@@ -259,44 +260,46 @@ export default function AppShell({children}){
 }
 
 const styles=StyleSheet.create({
-  frame:{flex:1,backgroundColor:'#050C0F'},
-  sidebar:{width:256,backgroundColor:'#060F12',borderRightWidth:1,borderRightColor:'rgba(42,242,208,.12)',paddingTop:26,paddingHorizontal:14,paddingBottom:14},
-  caption:{fontSize:10.5,letterSpacing:2.2,color:'#78A69E',fontWeight:'900',marginBottom:10,marginTop:4,paddingLeft:10},
+  frame:{flex:1,backgroundColor:'#080A0C',padding:8,gap:8},
+  mainPanel:{flex:1,minWidth:0,backgroundColor:c.bg,borderRadius:18,overflow:'hidden'},
+  sidebar:{width:236,backgroundColor:'#0A0C0E',borderRightWidth:0,borderRightColor:'transparent',paddingTop:26,paddingHorizontal:14,paddingBottom:14},
+  caption:{fontSize:12,letterSpacing:2.2,color:'#959EAA',fontWeight:'900',marginBottom:10,marginTop:4,paddingLeft:10},
   navItem:{flexDirection:'row',alignItems:'center',gap:14,minHeight:44,paddingHorizontal:12,borderRadius:12,marginBottom:2,overflow:'hidden'},
   navItemOn:{backgroundColor:'rgba(42,242,208,.12)',borderWidth:1,borderColor:'rgba(42,242,208,.3)'},
   navAccent:{position:'absolute',left:0,top:9,bottom:9,width:3,borderRadius:3,backgroundColor:c.aqua},
-  navLabel:{color:'#B4CDC8',fontWeight:'800',fontSize:13.5,flex:1},
-  navBadge:{minWidth:20,height:20,borderRadius:10,backgroundColor:c.aqua,alignItems:'center',justifyContent:'center',paddingHorizontal:5},navBadgeText:{color:'#00302A',fontSize:10,fontWeight:'900'},
+  navLabel:{color:'#C4CAD2',fontWeight:'800',fontSize:14,flex:1},
+  navBadge:{minWidth:20,height:20,borderRadius:10,backgroundColor:c.aqua,alignItems:'center',justifyContent:'center',paddingHorizontal:5},navBadgeText:{color:'#00302A',fontSize:12,fontWeight:'900'},
   divider:{height:1,backgroundColor:'rgba(255,255,255,.07)',marginVertical:16,marginHorizontal:8},
   plRow:{flexDirection:'row',alignItems:'center',gap:12,padding:6,paddingHorizontal:10,borderRadius:12},
-  plName:{color:'#D3E8E3',fontWeight:'700',fontSize:13,flex:1},
+  plName:{color:'#DCE1E8',fontWeight:'700',fontSize:14,flex:1},
   plAdd:{width:38,height:38,borderRadius:10,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(42,242,208,.35)',borderStyle:'dashed',backgroundColor:'rgba(42,242,208,.06)'},
   identity:{flexDirection:'row',alignItems:'center',gap:11,padding:10,borderRadius:14,borderWidth:1,borderColor:'rgba(42,242,208,.14)',backgroundColor:'rgba(255,255,255,.025)',marginTop:8},
   avatar:{width:38,height:38,borderRadius:19,alignItems:'center',justifyContent:'center'},avatarText:{color:'#00302A',fontWeight:'900',fontSize:16},
-  userName:{color:c.ink,fontWeight:'900',fontSize:13},userRole:{color:'#8DB3AC',fontSize:11,marginTop:2},
-  top:{height:72,flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:24,zIndex:30,backgroundColor:'rgba(5,12,15,.55)'},
+  userName:{color:c.ink,fontWeight:'900',fontSize:14},userRole:{color:'#A4ADB8',fontSize:12,marginTop:2},
+  top:{height:72,flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:24,zIndex:30,backgroundColor:'rgba(16,18,20,.98)'},
   search:{flexDirection:'row',alignItems:'center',gap:10,width:'46%',minWidth:260,maxWidth:560,height:46,paddingHorizontal:16,borderRadius:23,backgroundColor:'rgba(255,255,255,.05)',borderWidth:1,borderColor:'rgba(42,242,208,.2)'},
-  searchInput:{flex:1,color:c.ink,fontSize:13.5,height:44},
-  dot:{position:'absolute',top:8,right:9,width:9,height:9,borderRadius:5,backgroundColor:'#FF5C7A',borderWidth:2,borderColor:'#050C0F'},
+  searchInput:{flex:1,color:c.ink,fontSize:14,height:44},
+  dot:{position:'absolute',top:8,right:9,width:9,height:9,borderRadius:5,backgroundColor:'#FF5C7A',borderWidth:2,borderColor:'#101214'},
   account:{flexDirection:'row',alignItems:'center',gap:6,padding:4,paddingRight:10,borderRadius:24,borderWidth:1,borderColor:'rgba(42,242,208,.22)',backgroundColor:'rgba(255,255,255,.04)'},
   accountAvatar:{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center'},
-  menu:{position:'absolute',top:52,right:0,width:236,padding:8,borderRadius:16,backgroundColor:'#0A171B',borderWidth:1,borderColor:'rgba(42,242,208,.3)',
+  menu:{position:'absolute',top:52,right:0,width:236,padding:8,borderRadius:16,backgroundColor:'#1A1E23',borderWidth:1,borderColor:'rgba(42,242,208,.3)',
     ...Platform.select({web:{boxShadow:'0 20px 50px rgba(0,0,0,.65)'},default:{elevation:12}})},
-  menuName:{color:c.ink,fontWeight:'900',fontSize:13.5,paddingHorizontal:10,paddingTop:8},menuMail:{color:'#8DB3AC',fontSize:11,paddingHorizontal:10,paddingBottom:8,marginTop:2},
+  menuName:{color:c.ink,fontWeight:'900',fontSize:14,paddingHorizontal:10,paddingTop:8},menuMail:{color:'#A4ADB8',fontSize:12,paddingHorizontal:10,paddingBottom:8,marginTop:2},
   menuLine:{height:1,backgroundColor:'rgba(255,255,255,.08)',marginVertical:6},
-  menuItem:{flexDirection:'row',alignItems:'center',gap:12,padding:11,borderRadius:10},menuText:{color:c.ink,fontWeight:'800',fontSize:13},
-  bar:{height:BAR,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:20,backgroundColor:'#07151A',borderTopWidth:1,borderTopColor:'rgba(42,242,208,.22)',overflow:'hidden',
+  menuItem:{flexDirection:'row',alignItems:'center',gap:12,padding:11,borderRadius:10},menuText:{color:c.ink,fontWeight:'800',fontSize:14},
+  bar:{borderRadius:16,height:BAR,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:20,backgroundColor:'#14171A',borderTopWidth:1,borderTopColor:'rgba(255,255,255,.06)',overflow:'hidden',
     ...(web?{boxShadow:'0 -12px 40px rgba(0,0,0,.5)'}:{})},
-  barLeft:{flexDirection:'row',alignItems:'center',gap:14,width:'28%',minWidth:200},
+  barLeft:{flexDirection:'row',alignItems:'center',gap:14,width:'28%',minWidth:160},
   idleCover:{width:58,height:58,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(42,242,208,.08)',borderWidth:1,borderColor:'rgba(42,242,208,.2)'},
-  barTitle:{color:c.ink,fontWeight:'900',fontSize:14.5},barArtist:{color:'#9CBFB8',fontSize:12,marginTop:4},
+  barTitle:{color:c.ink,fontWeight:'900',fontSize:14.5},barArtist:{color:'#A8AFBA',fontSize:14,marginTop:4},
   barCenter:{flex:1,alignItems:'center',gap:2,minWidth:0},
   progressRow:{flexDirection:'row',alignItems:'center',gap:12,width:'100%',maxWidth:640},
-  time:{color:'#9CBFB8',fontSize:11,width:38,textAlign:'center',fontVariant:['tabular-nums']},
-  barRight:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',gap:4,width:'26%',minWidth:150},
+  time:{color:'#A8AFBA',fontSize:12,width:38,textAlign:'center',fontVariant:['tabular-nums']},
+  barRight:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',gap:4,width:'22%',minWidth:110},
   repeatOne:{position:'absolute',right:1,top:3,width:13,height:13,borderRadius:7,backgroundColor:c.aqua,alignItems:'center',justifyContent:'center'},
   repeatOneText:{color:'#00302A',fontSize:8,fontWeight:'900'},
-  mini:{position:'absolute',left:10,right:10,minHeight:64,flexDirection:'row',alignItems:'center',gap:4,paddingVertical:8,paddingLeft:9,paddingRight:6,borderRadius:18,backgroundColor:'#0A2022',borderWidth:1,borderColor:'rgba(42,242,208,.4)',overflow:'hidden',
+  mini:{position:'absolute',left:10,right:10,minHeight:64,flexDirection:'row',alignItems:'center',gap:4,paddingVertical:8,paddingLeft:9,paddingRight:6,borderRadius:18,backgroundColor:'#242D31',borderWidth:1,borderColor:'rgba(42,242,208,.4)',overflow:'hidden',
     ...Platform.select({web:{boxShadow:'0 12px 34px rgba(0,0,0,.55)'},default:{elevation:8}})},
   miniTrack:{position:'absolute',left:0,right:0,bottom:0,height:3,backgroundColor:'rgba(255,255,255,.1)'}
 });
+

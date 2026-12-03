@@ -94,18 +94,19 @@ export default function AlbumDetail(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:14},
  artistIdentity:{flexDirection:'row',alignItems:'center',gap:12,marginTop:14,alignSelf:'flex-start'},
  artist:{color:c.aqua,fontWeight:'900',fontSize:17},
- artistLink:{color:'#A7D6CB',fontWeight:'800',fontSize:11,marginTop:5},
- coverNote:{fontSize:11,color:'#A6D9CD',marginTop:12,lineHeight:17},
- description:{color:'#BBD6D0',lineHeight:21,fontSize:13,marginTop:12,maxWidth:600},
+ artistLink:{color:'#A7D6CB',fontWeight:'800',fontSize:12,marginTop:5},
+ coverNote:{fontSize:12,color:'#A6D9CD',marginTop:12,lineHeight:17},
+ description:{color:'#BBD6D0',lineHeight:21,fontSize:14,marginTop:12,maxWidth:600},
  actions:{flexDirection:'row',gap:12,flexWrap:'wrap',alignItems:'center',marginTop:20},
  noAudio:{flexDirection:'row',alignItems:'center',gap:10,borderRadius:14,borderWidth:1,borderColor:'rgba(165,227,196,.35)',backgroundColor:'rgba(28,54,47,.7)',padding:14,marginBottom:26},
- noAudioText:{color:'#A5E3C4',fontWeight:'800',fontSize:12,flex:1,lineHeight:18},
+ noAudioText:{color:'#A5E3C4',fontWeight:'800',fontSize:14,flex:1,lineHeight:18},
  referenceEntry:{flexDirection:'row',alignItems:'center',gap:11,borderBottomWidth:1,borderBottomColor:'rgba(42,242,208,.1)'},
  referenceRow:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:13,paddingVertical:10,paddingHorizontal:6,borderRadius:12},
- rowIndex:{width:23,fontSize:12,color:ink.muted,textAlign:'center',fontWeight:'800'},
- trackTitle:{color:c.ink,fontSize:14,fontWeight:'900'},trackArtist:{color:ink.muted,fontSize:12,marginTop:4},
- noAudioLabel:{color:'#A6EAD7',fontSize:10,fontWeight:'800',marginTop:7}
+ rowIndex:{width:23,fontSize:14,color:ink.muted,textAlign:'center',fontWeight:'800'},
+ trackTitle:{color:c.ink,fontSize:14,fontWeight:'900'},trackArtist:{color:ink.muted,fontSize:14,marginTop:4},
+ noAudioLabel:{color:'#A6EAD7',fontSize:12,fontWeight:'800',marginTop:7}
 });
+

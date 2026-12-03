@@ -32,9 +32,10 @@ export default function Notifications(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- item:{flexDirection:'row',alignItems:'center',gap:14,padding:17,borderWidth:1,borderColor:'rgba(42,242,208,.12)',backgroundColor:'rgba(14,28,33,.72)',borderRadius:18,marginBottom:10},
+ item:{flexDirection:'row',alignItems:'center',gap:14,padding:17,borderWidth:1,borderColor:'rgba(42,242,208,.12)',backgroundColor:'rgba(29,33,38,.8)',borderRadius:18,marginBottom:10},
  unread:{borderColor:'rgba(42,242,208,.45)',backgroundColor:'rgba(16,52,48,.6)'},
  icon:{width:46,height:46,borderRadius:14,backgroundColor:'rgba(42,242,208,.12)',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(42,242,208,.25)'},
- title:{color:c.ink,fontWeight:'900',fontSize:14.5},message:{color:ink.muted,fontSize:12.5,lineHeight:19,marginTop:5},
- time:{color:c.aqua,fontSize:10.5,fontWeight:'800',marginTop:8},dot:{width:9,height:9,borderRadius:5,backgroundColor:c.aqua}
+ title:{color:c.ink,fontWeight:'900',fontSize:14.5},message:{color:ink.muted,fontSize:14,lineHeight:19,marginTop:5},
+ time:{color:c.aqua,fontSize:12,fontWeight:'800',marginTop:8},dot:{width:9,height:9,borderRadius:5,backgroundColor:c.aqua}
 });
+

@@ -24,5 +24,6 @@ const styles=StyleSheet.create({
    minHeight:40,alignItems:'center',justifyContent:'center'},
  compact:{width:42,height:42,padding:0,borderRadius:25},
  inactive:{borderWidth:1,borderColor:'#355A53',backgroundColor:'#18302C'},
- label:{fontSize:13,fontWeight:'900',color:'#00382C'}
+ label:{fontSize:14,fontWeight:'900',color:'#00382C'}
 });
+

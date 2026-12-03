@@ -84,28 +84,29 @@ export default function LocalPlayerPage(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{paddingVertical:10,marginBottom:17,alignSelf:'flex-start'},backText:{color:c.aqua,fontSize:13,fontWeight:'900'},
- eyebrow:{color:c.aqua,letterSpacing:1.7,fontWeight:'900',fontSize:11,marginBottom:22},
+ back:{paddingVertical:10,marginBottom:17,alignSelf:'flex-start'},backText:{color:c.aqua,fontSize:14,fontWeight:'900'},
+ eyebrow:{color:c.aqua,letterSpacing:1.7,fontWeight:'900',fontSize:12,marginBottom:22},
  hero:{gap:24,marginBottom:38},heroWide:{flexDirection:'row',gap:40,alignItems:'center'},
  art:{alignSelf:'center',borderWidth:1,borderColor:'#2F6B61',borderRadius:23,overflow:'hidden'},
  content:{flex:1,minWidth:0,justifyContent:'center'},heading:{color:c.ink,fontSize:32,fontWeight:'900'},
- artist:{fontSize:17,color:'#B7D5CE',marginTop:8},album:{fontSize:13,color:ink.muted,marginTop:7},
+ artist:{fontSize:17,color:'#B7D5CE',marginTop:8},album:{fontSize:14,color:ink.muted,marginTop:7},
  tag:{borderRadius:15,backgroundColor:'#174D40',alignSelf:'flex-start',padding:9,marginTop:19},
- tagText:{color:'#8BFFE1',fontSize:11,fontWeight:'900'},
+ tagText:{color:'#8BFFE1',fontSize:12,fontWeight:'900'},
  track:{height:10,borderRadius:10,backgroundColor:'#33514B',marginTop:27,overflow:'hidden'},
  progress:{height:10,borderRadius:10,backgroundColor:c.aqua},
  timeRow:{flexDirection:'row',justifyContent:'space-between',marginTop:10},
- time:{fontSize:11,color:'#A6C8BD'},
+ time:{fontSize:12,color:'#A6C8BD'},
  controls:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12,marginTop:22,flexWrap:'wrap'},
- touch:{paddingVertical:11,paddingHorizontal:12,backgroundColor:'#12352F',borderRadius:22,borderWidth:1,borderColor:'#33675A'},
+ touch:{paddingVertical:11,paddingHorizontal:12,backgroundColor:'#22332E',borderRadius:22,borderWidth:1,borderColor:'#33675A'},
  touchSelected:{borderColor:c.aqua,backgroundColor:'#1D6955'},touchMain:{backgroundColor:c.aqua,borderColor:c.aqua,paddingHorizontal:22},
  touchText:{color:c.aqua,fontWeight:'900',fontSize:16},
- info:{color:ink.muted,fontSize:12,lineHeight:19,marginTop:26},
- error:{color:'#FFC5C8',fontSize:12,marginTop:11},
+ info:{color:ink.muted,fontSize:14,lineHeight:19,marginTop:26},
+ error:{color:'#FFC5C8',fontSize:14,marginTop:11},
  links:{flexDirection:'row',gap:8,flexWrap:'wrap',marginTop:18},
  queueRow:{flexDirection:'row',alignItems:'center',gap:13,borderBottomWidth:1,borderColor:'#244541',paddingVertical:11},
  current:{backgroundColor:'#13372E',paddingHorizontal:9,borderRadius:12},
- index:{width:19,textAlign:'center',color:'#A6C3C1',fontSize:11},
+ index:{width:19,textAlign:'center',color:'#A8AFBA',fontSize:12},
  queueTitle:{color:c.ink,fontSize:14,fontWeight:'900'},
- queueArtist:{color:'#ACBFB8',fontSize:12,marginTop:5}
+ queueArtist:{color:'#ACBFB8',fontSize:14,marginTop:5}
 });
+

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {View,Text,Image,TouchableOpacity,Pressable,ScrollView,Animated,StyleSheet,Platform,useWindowDimensions} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
 import {colors as c,gradients} from './theme';
@@ -6,40 +6,47 @@ import {useMusicPlayer} from './player';
 import {useLibrary} from './library';
 import {useSettings} from './settings';
 import Icon from './icons';
+import {useReducedMotion} from './motion';
 
-export const ink={bg:'#050C0F',panel:'#0B181C',panelAlt:'#122429',border:'#1C403F',muted:'#A6C3C1',aqua:c.aqua,white:'#F5FFFC'};
+export const ink={bg:'#101214',panel:'#191C20',panelAlt:'#23272D',border:'#30353C',muted:'#A8AFBA',aqua:c.aqua,white:'#F7F8FA'};
 export const duration=n=>`${Math.floor((Number(n)||0)/60)}:${String(Math.floor((Number(n)||0)%60)).padStart(2,'0')}`;
 export const getArtist=a=>a?.nombreArtistico||a?.artistaNombre||a?.nombre||'Artista';
-export const artColors=['#0D524E','#123F61','#1B6B58','#0E5F73','#215347','#17806A'];
-// Pares de color para portadas y géneros sin imagen: todos en la familia aqua/azul petróleo.
-export const coverPairs=[['#127A6E','#04201E'],['#0E5F73','#041A24'],['#1B8F73','#06251D'],['#0A6B66','#051F22'],['#2A7F8C','#07191F'],['#17806A','#061C18']];
-const fallback=require('../assets/rose.jpg');
+export const artColors=['#7860AD','#B05C4A','#267667','#446BA7','#9E5482','#8A6D37'];
+// Distinct colors help recognize genres, playlists and missing artwork.
+export const coverPairs=[['#7056A4','#33234E'],['#BA624D','#572D32'],['#278574','#133A38'],['#456CA7','#203551'],['#A34F80','#49263F'],['#9B783C','#443725']];
 const sameId=(a,b)=>!!a&&!!b&&String(a._id)===String(b._id);
 const web=Platform.OS==='web';
 const smooth=web?{transitionProperty:'transform, background-color, border-color, opacity, box-shadow',transitionDuration:'160ms'}:null;
 const glyphs={'♫':'music','♬':'music','⌕':'search','♡':'heart','▣':'disc','♙':'user','♧':'bell','▥':'library'};
 
 // Pressable con estado «hover» (solo web): efectos de elevación, brillo y resaltado.
-export function Hoverable({children,style,hoverStyle,pressedStyle,...rest}){
-  return <Pressable accessibilityRole="button" {...rest}
-    style={s=>[style,smooth,s.hovered&&hoverStyle,s.pressed&&(pressedStyle||{opacity:.88})]}>
-    {s=>typeof children==='function'?children(s):children}
+export function Hoverable({children,style,hoverStyle,pressedStyle,onPress,onFocus,onBlur,disabled,...rest}){
+  const [focused,setFocused]=useState(false);
+  const reduced=useReducedMotion();
+  return <Pressable accessibilityRole="button" {...rest} disabled={disabled}
+    accessibilityState={{...rest.accessibilityState,disabled:!!disabled}}
+    onPress={event=>{event.stopPropagation?.();onPress?.(event);}}
+    onFocus={event=>{setFocused(true);onFocus?.(event);}} onBlur={event=>{setFocused(false);onBlur?.(event);}}
+    style={state=>[typeof style==='function'?style(state):style,!reduced&&smooth,
+      !disabled&&(state.hovered||focused)&&hoverStyle,
+      web&&focused&&{outlineStyle:'solid',outlineColor:c.aqua,outlineWidth:2,outlineOffset:3},
+      state.pressed&&(pressedStyle||{opacity:.82}),disabled&&{opacity:.45}]}>
+    {state=>typeof children==='function'?children({...state,focused}):children}
   </Pressable>;
 }
 
 export function Cover({uri,size=84,shape='square',index=0,style}){
-  const round=shape==='circle'?999:14;
-  const [from,to]=coverPairs[index%coverPairs.length];
-  const glyph=typeof size==='number'?Math.max(18,size*.36):38;
-  return <View style={[{width:size,height:size,borderRadius:round,overflow:'hidden',backgroundColor:from,borderColor:'rgba(75,238,208,.16)',borderWidth:1,alignItems:'center',justifyContent:'center'},style]}>
-    {uri?<Image source={{uri}} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>:
-      <>
-        <LinearGradient colors={[from,to]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFillObject}/>
-        <Image source={fallback} resizeMode="cover" style={[StyleSheet.absoluteFillObject,{opacity:.16}]}/>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}>
-          <Icon name="music" size={glyph} color="rgba(190,255,242,.82)" stroke={1.8}/>
-        </View>
-      </>}
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[uri]);
+  const round=shape==='circle'?999:12;
+  const [from,to]=coverPairs[Math.abs(index)%coverPairs.length];
+  const glyph=typeof size==='number'?Math.max(18,size*.28):38;
+  return <View style={[{width:size,height:size,borderRadius:round,overflow:'hidden',backgroundColor:from,alignItems:'center',justifyContent:'center'},style]}>
+    <LinearGradient colors={[from,to]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFillObject}/>
+    <View pointerEvents="none" style={{position:'absolute',width:'85%',height:'85%',borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,.16)',transform:[{translateX:28},{translateY:20}]}}/>
+    <View pointerEvents="none" style={{position:'absolute',width:'62%',height:'62%',borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,.12)',transform:[{translateX:28},{translateY:20}]}}/>
+    <Icon name="wave" size={glyph} color="rgba(255,255,255,.85)" stroke={1.6}/>
+    {!!uri&&!failed&&<Image source={{uri}} onError={()=>setFailed(true)} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>}
   </View>;
 }
 // Cuadro identificador de artista. Mantiene las proporciones de logos horizontales o verticales.
@@ -55,7 +62,7 @@ export function GradientButton({children,onPress,icon,disabled,small=false,style
     hoverStyle={{transform:[{scale:1.035}]}} style={[{opacity:disabled?.5:1},style]}>
     <LinearGradient colors={gradients.aqua} start={{x:0,y:0}} end={{x:1,y:1}} style={[styles.gBtn,small&&styles.gBtnSmall]}>
       {!!icon&&<Icon name={icon} size={small?15:18} color="#00322B"/>}
-      <Text style={[styles.gBtnText,small&&{fontSize:12}]}>{children}</Text>
+      <Text style={[styles.gBtnText,small&&{fontSize:14}]}>{children}</Text>
     </LinearGradient>
   </Hoverable>;
 }
@@ -64,18 +71,18 @@ export function OutlineButton({children,onPress,icon,active,disabled,small=false
     hoverStyle={{borderColor:c.aqua,backgroundColor:'rgba(42,242,208,.10)'}}
     style={[styles.oBtn,small&&styles.gBtnSmall,active&&{borderColor:c.aqua,backgroundColor:'rgba(42,242,208,.14)'},{opacity:disabled?.5:1},style]}>
     {!!icon&&<Icon name={icon} size={small?15:18} color={c.aqua}/>}
-    <Text style={[styles.oBtnText,small&&{fontSize:12}]}>{children}</Text>
+    <Text style={[styles.oBtnText,small&&{fontSize:14}]}>{children}</Text>
   </Hoverable>;
 }
-export function IconButton({name,onPress,active,size=40,iconSize=20,label,style,color}){
-  return <Hoverable onPress={onPress} accessibilityLabel={label}
+export function IconButton({name,onPress,active,size=40,iconSize=20,label,style,color,disabled=false}){
+  return <Hoverable onPress={onPress} disabled={disabled} accessibilityState={{selected:!!active}} accessibilityLabel={label}
     hoverStyle={{backgroundColor:'rgba(42,242,208,.14)',transform:[{scale:1.06}]}}
-    style={[{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:active?c.aqua:'#1F4A47',backgroundColor:active?'rgba(42,242,208,.14)':'rgba(255,255,255,.03)'},style]}>
+    style={[{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:active?c.aqua:'#353C44',backgroundColor:active?'rgba(42,242,208,.14)':'rgba(255,255,255,.03)'},style]}>
     <Icon name={name} size={iconSize} color={color||(active?c.aqua:c.ink)} fill={active&&name==='heart'?true:undefined}/>
   </Hoverable>;
 }
-export function PlayFab({size=44,playing=false,onPress,label,style}){
-  return <Hoverable onPress={onPress} accessibilityLabel={label||(playing?'Pausar':'Reproducir')} hoverStyle={{transform:[{scale:1.08}]}} style={style}>
+export function PlayFab({size=44,playing=false,onPress,label,style,disabled=false}){
+  return <Hoverable onPress={onPress} disabled={disabled||!onPress} accessibilityLabel={label||(playing?'Pausar':'Reproducir')} hoverStyle={{transform:[{scale:1.08}]}} style={style}>
     <LinearGradient colors={gradients.aqua} start={{x:0,y:0}} end={{x:1,y:1}}
       style={{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',
         ...(web?{boxShadow:'0 6px 22px rgba(42,242,208,.38)'}:{elevation:5})}}>
@@ -86,15 +93,16 @@ export function PlayFab({size=44,playing=false,onPress,label,style}){
 
 // Barras animadas que indican la canción en reproducción.
 export function Equalizer({playing=true,color=c.aqua,size=16}){
+  const reduced=useReducedMotion();
   const bars=useRef([new Animated.Value(.5),new Animated.Value(.9),new Animated.Value(.35)]).current;
   useEffect(()=>{
-    if(!playing){bars.forEach(b=>b.setValue(.45));return;}
+    if(!playing||reduced){bars.forEach(b=>b.setValue(.45));return;}
     const loops=bars.map((b,i)=>Animated.loop(Animated.sequence([
       Animated.timing(b,{toValue:1,duration:360+i*130,useNativeDriver:false}),
       Animated.timing(b,{toValue:.22,duration:330+i*100,useNativeDriver:false})])));
     loops.forEach(l=>l.start());
     return()=>loops.forEach(l=>l.stop());
-  },[playing]);
+  },[playing,reduced,bars]);
   return <View style={{height:size,width:size,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
     {bars.map((b,i)=><Animated.View key={i} style={{width:size/4,borderRadius:2,backgroundColor:color,height:b.interpolate({inputRange:[0,1],outputRange:[2,size]})}}/>)}
   </View>;
@@ -105,7 +113,7 @@ export function PageTitle({eyebrow,title,subtitle,action,actionLabel}){
   return <View style={styles.pageTitle}>
     {!!eyebrow&&<View style={styles.eyebrowChip}><View style={styles.eyebrowDot}/><Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text></View>}
     <View style={styles.titleRow}><Text style={styles.pageTitleText}>{title}</Text>
-      {!!action&&<TouchableOpacity onPress={action} accessibilityRole="button"><Text style={styles.link}>{actionLabel||'Ver todo'}  ›</Text></TouchableOpacity>}
+      {!!action&&<TouchableOpacity onPress={action} accessibilityRole="button"><Text style={styles.link}>{actionLabel||'Ver todo'}</Text></TouchableOpacity>}
     </View>
     {!!subtitle&&<Text style={styles.subtitle}>{subtitle}</Text>}
   </View>;
@@ -147,15 +155,15 @@ export function Badge({children,tone='aqua'}){
     tone==='muted'?{bg:'rgba(255,255,255,.05)',bd:'rgba(255,255,255,.14)',fg:'#B9CFCB'}:
     {bg:'rgba(42,242,208,.12)',bd:'rgba(42,242,208,.38)',fg:c.aqua};
   return <View style={{alignSelf:'flex-start',paddingHorizontal:10,paddingVertical:4,borderRadius:12,backgroundColor:palette.bg,borderWidth:1,borderColor:palette.bd}}>
-    <Text style={{color:palette.fg,fontSize:10,fontWeight:'900',letterSpacing:.6}}>{String(children).toUpperCase()}</Text></View>;
+    <Text style={{color:palette.fg,fontSize:12,fontWeight:'900',letterSpacing:.6}}>{String(children).toUpperCase()}</Text></View>;
 }
 
 // Encabezado degradado reutilizable (álbum, playlist, canción, perfil…).
 export function Hero({eyebrow,title,subtitle,meta,cover,coverNode,tint=0,wide,round=false,children}){
   const [from]=coverPairs[tint%coverPairs.length];
   return <View style={styles.hero}>
-    <LinearGradient colors={[from,'#071518','#050C0F']} locations={[0,.62,1]} start={{x:0,y:0}} end={{x:.8,y:1}} style={StyleSheet.absoluteFill}/>
-    <Image source={fallback} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.1}]}/>
+    <LinearGradient colors={[from,'#071518','#101214']} locations={[0,.62,1]} start={{x:0,y:0}} end={{x:.8,y:1}} style={StyleSheet.absoluteFill}/>
+    
     <LinearGradient colors={['rgba(42,242,208,.22)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:.7,y:.7}} style={StyleSheet.absoluteFill}/>
     <View style={[styles.heroRow,wide&&{flexDirection:'row',alignItems:'flex-end'}]}>
       {coverNode||(!!cover&&<View style={styles.heroCover}>{cover}</View>)}
@@ -187,7 +195,7 @@ export function SongLine({song,index=0,onError,right,compact=false,queue,numbere
   return <Hoverable onPress={play} accessibilityLabel={`Reproducir ${song.nombre}`}
     hoverStyle={{backgroundColor:'rgba(42,242,208,.07)'}}
     style={[styles.songLine,dense&&{minHeight:60,paddingVertical:6},isCurrent&&{backgroundColor:'rgba(42,242,208,.09)'}]}>
-    {({hovered})=><>
+    {({hovered,focused})=><>
       {(numbered||!narrow)&&<View style={styles.songIndex}>
         {isCurrent?<Equalizer playing={playing} size={15}/>:hovered?<Icon name="play" size={15} color={c.ink}/>:
           <Text style={styles.songNumber}>{numbered?index+1:'♪'}</Text>}
@@ -201,18 +209,18 @@ export function SongLine({song,index=0,onError,right,compact=false,queue,numbere
         </View>
       </View>
       <Hoverable onPress={()=>toggleFavorite(song)} accessibilityLabel={liked?'Quitar de favoritos':'Añadir a favoritos'} hoverStyle={{transform:[{scale:1.15}]}} style={styles.rowIcon}>
-        <Icon name="heart" size={19} color={liked?c.aqua:'#7FA7A1'} fill={liked}/>
+        <Icon name="heart" size={19} color={liked?c.aqua:'#A4ADB8'} fill={liked}/>
       </Hoverable>
       {!!song.duracion&&!narrow&&<Text style={styles.duration}>{duration(song.duracion)}</Text>}
       {!narrow&&<Hoverable onPress={()=>openPicker(song)} accessibilityLabel="Añadir a una playlist" hoverStyle={{transform:[{scale:1.15}]}} style={styles.rowIcon}>
-        <Icon name="plus" size={19} color="#7FA7A1"/>
+        <Icon name="plus" size={19} color="#A4ADB8"/>
       </Hoverable>}
       {right||<PlayFab size={36} playing={playing} onPress={play} label={`${playing?'Pausar':'Reproducir'} ${song.nombre}`}/>}
     </>}
   </Hoverable>;
 }
 
-const tileHover={backgroundColor:'#10242A',borderColor:'#2A6C65',transform:[{translateY:-4}],...(web?{boxShadow:'0 16px 36px rgba(0,0,0,.5), 0 0 0 1px rgba(42,242,208,.18)'}:{})};
+const tileHover={backgroundColor:'#292E35',borderColor:'#48535B',transform:[{translateY:-4}],...(web?{boxShadow:'0 16px 36px rgba(0,0,0,.5), 0 0 0 1px rgba(42,242,208,.18)'}:{})};
 function TileCover({children,hovered,onPlay}){
   return <View style={{position:'relative'}}>
     {children}
@@ -224,8 +232,8 @@ function TileCover({children,hovered,onPlay}){
 export function AlbumTile({album,index=0,onPress}){
   const name=album.nombre||'Álbum';
   return <Hoverable onPress={onPress} hoverStyle={tileHover} style={styles.tile} accessibilityLabel={`Abrir ${name}`}>
-    {({hovered})=><>
-      <TileCover hovered={hovered}><Cover uri={album.portadaUrl} size="100%" style={{aspectRatio:1,height:undefined}} index={index}/></TileCover>
+    {({hovered,focused})=><>
+      <TileCover hovered={hovered||focused}><Cover uri={album.portadaUrl} size="100%" style={{aspectRatio:1,height:undefined}} index={index}/></TileCover>
       <Text numberOfLines={1} style={styles.tileTitle}>{name}</Text>
       <Text numberOfLines={1} style={styles.tileMeta}>{getArtist(album.artistaId)}</Text>
       <Text numberOfLines={1} style={styles.tileType}>{album.tipo==='sencillo'?'Sencillo':album.tipo==='ep'?'EP':'Álbum'}{album.anio?' · '+album.anio:''}{album.origen==='referencia'?' · Ficha':''}</Text>
@@ -234,8 +242,8 @@ export function AlbumTile({album,index=0,onPress}){
 }
 export function PlaylistTile({playlist,index=0,onPress}){
   return <Hoverable onPress={onPress} hoverStyle={tileHover} style={styles.tile} accessibilityLabel={`Abrir ${playlist.nombre}`}>
-    {({hovered})=><>
-      <TileCover hovered={hovered}><Cover uri={playlist.portadaUrl} size="100%" style={{aspectRatio:1,height:undefined}} index={index+2}/></TileCover>
+    {({hovered,focused})=><>
+      <TileCover hovered={hovered||focused}><Cover uri={playlist.portadaUrl} size="100%" style={{aspectRatio:1,height:undefined}} index={index+2}/></TileCover>
       <Text numberOfLines={1} style={styles.tileTitle}>{playlist.nombre}</Text>
       <Text style={styles.tileMeta}>Playlist · {playlist.canciones?.length||0} canciones</Text>
     </>}
@@ -243,7 +251,7 @@ export function PlaylistTile({playlist,index=0,onPress}){
 }
 export function ArtistCard({artist,index=0,onPress,size=118}){
   return <Hoverable onPress={onPress} hoverStyle={tileHover} style={[styles.tile,{alignItems:'center',width:size+28}]} accessibilityLabel={`Abrir perfil de ${artist.nombreArtistico}`}>
-    {({hovered})=><>
+    {({hovered,focused})=><>
       <TileCover hovered={false}><Cover uri={artist.fotoUrl} size={size} shape="circle" index={index}/></TileCover>
       <Text numberOfLines={1} style={[styles.tileTitle,{textAlign:'center'}]}>{artist.nombreArtistico}</Text>
       <Text style={[styles.tileMeta,{textAlign:'center'}]}>Artista</Text>
@@ -261,62 +269,77 @@ export function GenreTile({genre,index=0,onPress,compact=false}){
   </Hoverable>;
 }
 export function HorizontalRail({children}){
-  return <ScrollView horizontal style={{flexGrow:0}} contentContainerStyle={{gap:14,paddingRight:16,paddingBottom:8,paddingTop:4}} showsHorizontalScrollIndicator={false}>{children}</ScrollView>;
+  const ref=useRef(null),offset=useRef(0);
+  const [viewport,setViewport]=useState(0),[content,setContent]=useState(0),[position,setPosition]=useState(0);
+  const reduced=useReducedMotion();
+  const overflow=content>viewport+2;
+  const move=direction=>ref.current?.scrollTo({x:Math.max(0,Math.min(content-viewport,offset.current+direction*viewport*.8)),animated:!reduced});
+  return <View>
+    {web&&overflow&&<View style={{flexDirection:'row',justifyContent:'flex-end',gap:8,marginBottom:8}}>
+      <IconButton name="left" size={36} label="Ver elementos anteriores" disabled={position<=1} onPress={()=>move(-1)}/>
+      <IconButton name="right" size={36} label="Ver más elementos" disabled={position>=content-viewport-2} onPress={()=>move(1)}/>
+    </View>}
+    <ScrollView ref={ref} horizontal style={{flexGrow:0}} onLayout={e=>setViewport(e.nativeEvent.layout.width)}
+      onContentSizeChange={w=>setContent(w)} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.x;setPosition(offset.current);}} scrollEventThrottle={32}
+      contentContainerStyle={{gap:16,paddingRight:4,paddingBottom:12,paddingTop:4}} showsHorizontalScrollIndicator={false}>{children}</ScrollView>
+  </View>;
 }
 export function Grid({children,min=170,style}){
-  const {width}=useWindowDimensions();
-  const count=width>=1250?5:width>=900?4:width>=580?3:2;
-  return <View style={[{flexDirection:'row',flexWrap:'wrap',gap:14},style]}>{React.Children.map(children,(ch,i)=>
-    <View key={ch?.key||i} style={{width:`${100/count-3}%`,minWidth:0,flexGrow:1,maxWidth:width>1100?'24%':'48%'}}>{ch}</View>
-  )}</View>;
+  const [available,setAvailable]=useState(0);
+  const count=Math.max(1,Math.min(5,Math.floor((available+14)/(min+14))));
+  const itemWidth=available?Math.max(0,(available-14*(count-1))/count):min;
+  return <View onLayout={e=>setAvailable(e.nativeEvent.layout.width)} style={[{flexDirection:'row',flexWrap:'wrap',gap:14},style]}>
+    {React.Children.map(children,(child,i)=><View key={child?.key||i} style={{width:itemWidth,minWidth:0}}>{child}</View>)}
+  </View>;
 }
 
 const styles=StyleSheet.create({
   gBtn:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,minHeight:50,paddingHorizontal:26,borderRadius:26},
-  gBtnSmall:{minHeight:38,paddingHorizontal:18,borderRadius:19},
-  gBtnText:{color:'#00322B',fontWeight:'900',fontSize:14,letterSpacing:.2},
+  gBtnSmall:{minHeight:44,paddingHorizontal:18,borderRadius:19},
+  gBtnText:{color:'#00322B',fontWeight:'900',fontSize:16,letterSpacing:.2},
   oBtn:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,minHeight:50,paddingHorizontal:24,borderRadius:26,borderWidth:1,borderColor:'#2D6F68',backgroundColor:'rgba(255,255,255,.03)'},
   oBtnText:{color:c.ink,fontWeight:'800',fontSize:14},
   pageTitle:{marginBottom:26},
   eyebrowChip:{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',paddingVertical:5,paddingHorizontal:12,borderRadius:14,backgroundColor:'rgba(42,242,208,.1)',borderWidth:1,borderColor:'rgba(42,242,208,.28)',marginBottom:14},
   eyebrowDot:{width:6,height:6,borderRadius:3,backgroundColor:c.aqua},
-  eyebrow:{color:c.aqua,fontWeight:'900',letterSpacing:2,fontSize:10},
+  eyebrow:{color:c.aqua,fontWeight:'900',letterSpacing:2,fontSize:12},
   titleRow:{flexDirection:'row',justifyContent:'space-between',gap:10,alignItems:'center',flexWrap:'wrap'},
   pageTitleText:{fontSize:38,color:c.ink,fontWeight:'900',letterSpacing:-1.2,flexShrink:1},
-  subtitle:{fontSize:13,lineHeight:21,color:ink.muted,marginTop:7},
-  link:{color:c.aqua,fontSize:12,fontWeight:'800',paddingVertical:9},
+  subtitle:{fontSize:14,lineHeight:21,color:ink.muted,marginTop:7},
+  link:{color:c.aqua,fontSize:14,fontWeight:'800',paddingVertical:9},
   section:{marginBottom:34},sectionHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:16},
   sectionTitle:{fontSize:23,fontWeight:'900',color:c.ink,letterSpacing:-.5},
-  empty:{borderWidth:1,borderColor:'rgba(42,242,208,.18)',borderStyle:'dashed',backgroundColor:'rgba(11,24,28,.7)',borderRadius:22,minHeight:182,alignItems:'center',justifyContent:'center',padding:26},
+  empty:{borderWidth:1,borderColor:'rgba(42,242,208,.18)',borderStyle:'dashed',backgroundColor:'rgba(24,28,33,.7)',borderRadius:22,minHeight:182,alignItems:'center',justifyContent:'center',padding:26},
   emptyIcon:{width:60,height:60,alignItems:'center',justifyContent:'center',borderRadius:30,marginBottom:14,borderWidth:1,borderColor:'rgba(42,242,208,.25)'},
   emptyTitle:{fontSize:16,fontWeight:'900',color:c.ink,textAlign:'center'},
-  emptyDesc:{color:ink.muted,fontSize:13,lineHeight:21,maxWidth:380,textAlign:'center',marginTop:7},
-  pill:{flexDirection:'row',alignItems:'center',gap:7,paddingVertical:9,paddingHorizontal:17,borderRadius:22,backgroundColor:'#101F24',borderWidth:1,borderColor:'#22464A',marginRight:8,minHeight:38},
+  emptyDesc:{color:ink.muted,fontSize:14,lineHeight:21,maxWidth:380,textAlign:'center',marginTop:7},
+  pill:{flexDirection:'row',alignItems:'center',gap:7,paddingVertical:9,paddingHorizontal:17,borderRadius:22,backgroundColor:'#23272D',borderWidth:1,borderColor:'#353C44',marginRight:8,minHeight:38},
   pillActive:{backgroundColor:c.aqua,borderColor:c.aqua},
-  pillText:{color:c.ink,fontWeight:'800',fontSize:13},pillTextActive:{color:'#00332B'},
+  pillText:{color:c.ink,fontWeight:'800',fontSize:14},pillTextActive:{color:'#00332B'},
   songLine:{paddingVertical:8,paddingHorizontal:10,borderRadius:14,flexDirection:'row',alignItems:'center',gap:12,minHeight:70},
-  songIndex:{width:26,alignItems:'center',justifyContent:'center'},songNumber:{color:'#6F9A94',fontSize:14,fontWeight:'700'},
+  songIndex:{width:26,alignItems:'center',justifyContent:'center'},songNumber:{color:'#A4ADB8',fontSize:14,fontWeight:'700'},
   songText:{flex:1,minWidth:0},songTitle:{color:c.ink,fontSize:14.5,fontWeight:'800'},
-  songMeta:{color:ink.muted,fontSize:12},
-  explicit:{width:15,height:15,borderRadius:3,backgroundColor:'#9DB4B0',alignItems:'center',justifyContent:'center'},explicitText:{color:'#06100F',fontSize:9,fontWeight:'900'},
-  rowIcon:{width:34,height:34,alignItems:'center',justifyContent:'center',borderRadius:17},
-  duration:{color:ink.muted,fontSize:12,minWidth:38,textAlign:'right'},
-  tile:{width:'100%',minWidth:0,padding:12,borderRadius:18,backgroundColor:'rgba(14,28,33,.72)',borderWidth:1,borderColor:'rgba(42,242,208,.09)'},
+  songMeta:{color:ink.muted,fontSize:14},
+  explicit:{width:15,height:15,borderRadius:3,backgroundColor:'#9DB4B0',alignItems:'center',justifyContent:'center'},explicitText:{color:'#101214',fontSize:9,fontWeight:'900'},
+  rowIcon:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:17},
+  duration:{color:ink.muted,fontSize:14,minWidth:38,textAlign:'right'},
+  tile:{width:'100%',minWidth:0,padding:12,borderRadius:18,backgroundColor:'rgba(29,33,38,.8)',borderWidth:1,borderColor:'rgba(255,255,255,.05)'},
   tileTitle:{fontWeight:'850',fontSize:14,color:c.ink,marginTop:11},
-  tileMeta:{fontSize:12,color:ink.muted,marginTop:4},
-  tileType:{fontSize:10,color:c.aqua,marginTop:6,fontWeight:'800',letterSpacing:.4},
+  tileMeta:{fontSize:14,color:ink.muted,marginTop:4},
+  tileType:{fontSize:12,color:c.aqua,marginTop:6,fontWeight:'800',letterSpacing:.4},
   tileFab:{position:'absolute',right:8,bottom:8},
   tileFabInner:{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',...(web?{boxShadow:'0 8px 24px rgba(0,0,0,.5)'}:{})},
   genreTile:{height:124,borderRadius:18,overflow:'hidden',borderWidth:1,borderColor:'rgba(65,230,195,.18)',padding:16,justifyContent:'flex-end'},
   genreIcon:{position:'absolute',right:-8,top:-4,transform:[{rotate:'14deg'}]},
-  genreText:{fontWeight:'900',fontSize:19,color:'#F3FFFC',letterSpacing:-.3},
+  genreText:{fontWeight:'900',fontSize:19,color:'#F7F8FA',letterSpacing:-.3},
   error:{flexDirection:'row',alignItems:'flex-start',gap:10,backgroundColor:'rgba(255,129,148,.1)',borderWidth:1,borderColor:'rgba(255,129,148,.4)',padding:13,borderRadius:13,marginBottom:16},
-  errorText:{color:'#FFD2DB',lineHeight:20,fontSize:12,flex:1},
+  errorText:{color:'#FFD2DB',lineHeight:20,fontSize:14,flex:1},
   hero:{borderRadius:26,overflow:'hidden',borderWidth:1,borderColor:'rgba(42,242,208,.16)',marginBottom:30,padding:26,minHeight:260,justifyContent:'flex-end'},
   heroRow:{gap:24},
   heroCover:{alignSelf:'flex-start',borderRadius:18,...(web?{boxShadow:'0 18px 50px rgba(0,0,0,.6)'}:{elevation:12})},
-  heroEyebrow:{color:c.aqua,fontSize:11,letterSpacing:2.2,fontWeight:'900',marginBottom:8},
+  heroEyebrow:{color:c.aqua,fontSize:12,letterSpacing:2.2,fontWeight:'900',marginBottom:8},
   heroTitle:{color:c.ink,fontSize:36,lineHeight:40,fontWeight:'900',letterSpacing:-1.4},
-  heroSub:{color:'#C5E2DC',fontSize:14,lineHeight:22,marginTop:10,maxWidth:620},
-  heroMeta:{color:'#9FC4BD',fontSize:13,marginTop:10}
+  heroSub:{color:'#D5DAE2',fontSize:14,lineHeight:22,marginTop:10,maxWidth:620},
+  heroMeta:{color:'#B0B5BF',fontSize:14,marginTop:10}
 });
+

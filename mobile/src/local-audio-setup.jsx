@@ -9,5 +9,6 @@ export default function LocalAudioSetup(){
 }
 const styles=StyleSheet.create({
  panel:{backgroundColor:'#102A29',borderWidth:1,borderColor:'#327D6B',borderRadius:16,padding:16,marginBottom:17},
- title:{color:c.aqua,fontSize:14,fontWeight:'900'},description:{fontSize:12,color:c.muted,marginTop:8,lineHeight:20}
+ title:{color:c.aqua,fontSize:14,fontWeight:'900'},description:{fontSize:14,color:c.muted,marginTop:8,lineHeight:20}
 });
+

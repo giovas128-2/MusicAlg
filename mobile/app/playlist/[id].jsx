@@ -63,9 +63,10 @@ export default function PlaylistDetail(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:13},
+ back:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingVertical:11,marginBottom:12},backText:{color:c.aqua,fontWeight:'850',fontSize:14},
  actions:{flexDirection:'row',gap:12,marginTop:20,flexWrap:'wrap'},
  addRow:{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:10,borderBottomColor:'rgba(42,242,208,.1)',borderBottomWidth:1},
- rowTitle:{color:c.ink,fontWeight:'850'},rowMeta:{color:ink.muted,fontSize:12,marginTop:4},
+ rowTitle:{color:c.ink,fontWeight:'850'},rowMeta:{color:ink.muted,fontSize:14,marginTop:4},
  notice:{color:c.aqua,marginBottom:12,fontWeight:'850'}
 });
+

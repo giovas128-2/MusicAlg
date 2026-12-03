@@ -40,14 +40,15 @@ export default function LocalDemo(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- back:{paddingVertical:10,marginBottom:15,alignSelf:'flex-start'},backText:{color:c.aqua,fontWeight:'900',fontSize:13},
+ back:{paddingVertical:10,marginBottom:15,alignSelf:'flex-start'},backText:{color:c.aqua,fontWeight:'900',fontSize:14},
  info:{padding:15,borderRadius:14,borderWidth:1,borderColor:'#235B52',backgroundColor:'#0D2828',marginBottom:26},
- infoText:{fontSize:12,color:ink.muted,lineHeight:19},
+ infoText:{fontSize:14,color:ink.muted,lineHeight:19},
  row:{flexDirection:'row',alignItems:'center',gap:12,borderBottomWidth:1,borderBottomColor:ink.border,paddingVertical:12},
  meta:{flex:1,flexDirection:'row',alignItems:'center',gap:13,minWidth:0},
  name:{fontSize:14,fontWeight:'900',color:c.ink},
- artist:{fontSize:12,color:ink.muted,marginTop:5},
- state:{fontSize:10,fontWeight:'800',color:c.aqua,marginTop:6},
+ artist:{fontSize:14,color:ink.muted,marginTop:5},
+ state:{fontSize:12,fontWeight:'800',color:c.aqua,marginTop:6},
  play:{backgroundColor:c.aqua,width:43,height:43,borderRadius:23,alignItems:'center',justifyContent:'center'},
  disabled:{opacity:.35},playText:{color:'#003428',fontWeight:'900',fontSize:18}
 });
+

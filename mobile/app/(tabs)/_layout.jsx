@@ -21,9 +21,9 @@ export default function TabLayout(){
   if(user.rol!=='usuario')return <Redirect href="/login"/>;
   const icon=name=>({color,focused})=><View style={[styles.iconWrap,focused&&styles.iconOn]}><Icon name={name} size={22} color={color} stroke={focused?2.4:2}/></View>;
   return <Tabs screenOptions={{
-    headerShown:false,tabBarActiveTintColor:c.aqua,tabBarInactiveTintColor:'#7FA39C',
-    tabBarLabelStyle:{fontWeight:'800',fontSize:11},
-    tabBarStyle:desktop?{display:'none'}:{height:tabHeight,backgroundColor:'#060F12',borderTopWidth:1,borderTopColor:'rgba(42,242,208,.22)',paddingTop:8,paddingBottom:Math.max(10,insets.bottom)}
+    headerShown:false,tabBarActiveTintColor:c.aqua,tabBarInactiveTintColor:'#A4ADB8',
+    tabBarLabelStyle:{fontWeight:'800',fontSize:12},
+    tabBarStyle:desktop?{display:'none'}:{height:tabHeight,backgroundColor:'#0A0C0E',borderTopWidth:1,borderTopColor:'rgba(42,242,208,.22)',paddingTop:8,paddingBottom:Math.max(10,insets.bottom)}
   }}>
     <Tabs.Screen name="index" options={{title:'Inicio',tabBarIcon:icon('home')}}/>
     <Tabs.Screen name="search" options={{title:'Buscar',tabBarIcon:icon('search')}}/>
@@ -32,7 +32,8 @@ export default function TabLayout(){
   </Tabs>;
 }
 const styles=StyleSheet.create({
-  loading:{flex:1,backgroundColor:'#050C0F',alignItems:'center',justifyContent:'center'},
+  loading:{flex:1,backgroundColor:'#101214',alignItems:'center',justifyContent:'center'},
   iconWrap:{width:46,height:28,borderRadius:14,alignItems:'center',justifyContent:'center'},
   iconOn:{backgroundColor:'rgba(42,242,208,.14)'}
 });
+
