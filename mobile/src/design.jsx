@@ -6,6 +6,7 @@ import {useMusicPlayer} from './player';
 import {useLibrary} from './library';
 import {useSettings} from './settings';
 import Icon from './icons';
+import {API_URL} from './api';
 import {useReducedMotion} from './motion';
 
 export const ink={bg:'#101214',panel:'#191C20',panelAlt:'#23272D',border:'#30353C',muted:'#A8AFBA',aqua:c.aqua,white:'#F7F8FA'};
@@ -41,12 +42,14 @@ export function Cover({uri,size=84,shape='square',index=0,style}){
   const round=shape==='circle'?999:12;
   const [from,to]=coverPairs[Math.abs(index)%coverPairs.length];
   const glyph=typeof size==='number'?Math.max(18,size*.28):38;
+  // Las portadas de usuarios usan rutas relativas: cambian de servidor sin romper las canciones guardadas.
+  const imageUri=typeof uri==='string'&&uri.startsWith('/api/')?`${API_URL.replace(/\/api\/?$/,'')}${uri}`:uri;
   return <View style={[{width:size,height:size,borderRadius:round,overflow:'hidden',backgroundColor:from,alignItems:'center',justifyContent:'center'},style]}>
     <LinearGradient colors={[from,to]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFillObject}/>
     <View pointerEvents="none" style={{position:'absolute',width:'85%',height:'85%',borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,.16)',transform:[{translateX:28},{translateY:20}]}}/>
     <View pointerEvents="none" style={{position:'absolute',width:'62%',height:'62%',borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,.12)',transform:[{translateX:28},{translateY:20}]}}/>
     <Icon name="wave" size={glyph} color="rgba(255,255,255,.85)" stroke={1.6}/>
-    {!!uri&&!failed&&<Image source={{uri}} onError={()=>setFailed(true)} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>}
+    {!!imageUri&&!failed&&<Image source={{uri:imageUri}} onError={()=>setFailed(true)} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>}
   </View>;
 }
 // Cuadro identificador de artista. Mantiene las proporciones de logos horizontales o verticales.
