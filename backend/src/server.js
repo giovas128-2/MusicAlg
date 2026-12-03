@@ -26,6 +26,24 @@ if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET debe tener a
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
+// El QR abre la app web, NO la API. Evita publicar códigos apuntando al puerto Node.
+function frontendPublicUrl(){
+  const value=String(process.env.PUBLIC_APP_URL||'').trim();
+  if(!value)return null;
+  try {
+    const url=new URL(value);
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)return null;
+    if(url.pathname.split('/').some(part=>part==='api'))return null;
+    // En desarrollo el puerto de Node no puede servir la SPA de Expo a la vez.
+    if(url.port && Number(url.port)===Number(process.env.PORT||4000))return null;
+    return url.href.replace(/\/+$/,'');
+  } catch {return null;}
+}
+function requiredFrontendUrl(){
+  const url=frontendPublicUrl();
+  if(!url)fail('Configura PUBLIC_APP_URL con la dirección de la interfaz web (por ejemplo http://TU_IP:8081), no con el backend :4000.',503);
+  return url;
+}
 const origins = (process.env.CORS_ORIGINS || '').split(',').map(x=>x.trim()).filter(Boolean);
 app.use(cors({ origin(origin,cb){ if(!origin || origins.includes(origin)) return cb(null,true); return cb(new Error('Origen CORS no permitido')); } }));
 app.use(express.json({ limit:'100kb' }));
@@ -229,7 +247,7 @@ app.get('/api/referencias/electronica/:clave',asyncRoute(async(req,res)=>{
       artistaId:item.artistaId?artistForClient(item.artistaId,req):null,
       albumId:item.albumId?albumForClient(item.albumId,req):null
     },
-    qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))
+    qrDisponible:!!frontendPublicUrl()
   });
 }));
 // QR generado localmente, gratis: apunta a una ficha informativa (nunca a audio sin licencia).
@@ -237,9 +255,8 @@ app.get('/api/referencias/electronica/:clave',asyncRoute(async(req,res)=>{
 app.get('/api/referencias/electronica/:clave/qr.png',asyncRoute(async(req,res)=>{
   const item=await ReferenciaMusical.findOne({clave:String(req.params.clave).slice(0,120)}).select('clave').lean();
   if(!item)fail('Ficha de referencia no encontrada.',404);
-  const appUrl=String(process.env.PUBLIC_APP_URL||'').trim();
-  if(!/^https?:\/\//i.test(appUrl))fail('Configura PUBLIC_APP_URL para generar el QR público.',503);
-  const target=new URL(`/referencia/${encodeURIComponent(item.clave)}`,appUrl.replace(/\/$/,'')+'/');
+  const appUrl=requiredFrontendUrl();
+  const target=new URL(`${appUrl}/referencia/${encodeURIComponent(item.clave)}`);
   const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
     color:{dark:'#043B34',light:'#FFFFFF'}});
   res.type('png').set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','public, max-age=3600').send(png);
@@ -262,7 +279,7 @@ app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
 app.get('/api/songs/:id',auth,asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('-audioKey').populate('generoId','nombre');
   if(!song)fail('Canción no disponible.',404);
-  res.json({song,qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))});
+  res.json({song,qrDisponible:!!frontendPublicUrl()});
 }));
 // Sirve portadas desde el bucket B2 privado. La URL relativa sigue funcionando al migrar de localhost a Alwaysdata.
 app.get('/api/songs/:id/cover',asyncRoute(async(req,res)=>{
@@ -283,8 +300,7 @@ app.get('/api/songs/:id/playback',auth,asyncRoute(async(req,res)=>{
 app.get('/api/songs/:id/qr.png',asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('_id').lean();
   if(!song)fail('Canción no disponible.',404);
-  const appUrl=String(process.env.PUBLIC_APP_URL||'').trim();
-  if(!/^https?:\/\//i.test(appUrl))fail('Configura PUBLIC_APP_URL para compartir el QR.',503);
+  const appUrl=requiredFrontendUrl();
   const target=new URL(`${appUrl.replace(/\/+$/,'')}/song/${encodeURIComponent(String(song._id))}`);
   const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
     color:{dark:'#043B34',light:'#FFFFFF'}});
@@ -562,8 +578,8 @@ async function createSong(req,res){
     origen:'propio',creadoPor:req.user._id,estado:'pendiente',
     qrCodigo:randomBytes(7).toString('hex')
   });
-  if(process.env.PUBLIC_APP_URL){
-    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${process.env.PUBLIC_APP_URL.replace(/\/+$/,'')}/song/${song._id}`});
+  if(frontendPublicUrl()){
+    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${frontendPublicUrl()}/song/${song._id}`});
   }
   await Solicitud.create({usuarioId:req.user._id,cancionId:song._id});
   await audit(req.user,'solicitar','canciones',song._id);
