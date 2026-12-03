@@ -114,7 +114,9 @@ export default function MyMusic(){
          if(Platform.OS==='web'&&coverFile.file){
            payload.append('cover',coverFile.file,coverFile.name||'portada.jpg');
          }else{
-           payload.append('cover',{uri:coverFile.uri,name:coverFile.name||'portada.jpg',type:coverFile.mimeType||'image/jpeg'});
+           const filename=coverFile.name||'portada.jpg';
+           const mime=coverFile.mimeType||(/\.png$/i.test(filename)?'image/png':/\.webp$/i.test(filename)?'image/webp':'image/jpeg');
+           payload.append('cover',{uri:coverFile.uri,name:filename,type:mime});
          }
        }
        const response=await fetch(`${API_URL}/me/submissions`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:payload});
