@@ -22,18 +22,23 @@ function greeting(){
   return h<6?'Buenas noches':h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches';
 }
 // Tarjeta de canción con botón de reproducción que aparece al pasar el cursor.
+// Cada acción tiene su propio botón. Así React Native Web no anida <button>.
 function SongTile({song,index,onPlay}){
-  return <Hoverable onPress={()=>router.push({pathname:'/song/[id]',params:{id:song._id}})} style={styles.railTile}
-    hoverStyle={{backgroundColor:'#292E35',borderColor:'#48535B',transform:[{translateY:-4}]}} accessibilityLabel={`Abrir ${song.nombre}`}>
-    {({hovered,focused})=><>
-      <View>
+  const open=()=>router.push({pathname:'/song/[id]',params:{id:song._id}});
+  return <View style={styles.railTile}>
+    <View style={{position:'relative'}}>
+      <Hoverable onPress={open} accessibilityLabel={`Abrir ${song.nombre}`}
+        hoverStyle={{opacity:.88,transform:[{scale:1.02}]}} style={{borderRadius:12}}>
         <Cover uri={song.portadaUrl} size={176} index={index}/>
-        <View style={[styles.tileFab,{opacity:web?(hovered||focused?1:0):1}]}><PlayFab size={40} onPress={()=>onPlay(song)}/></View>
-      </View>
+      </Hoverable>
+      <View style={styles.tileFab}><PlayFab size={40} onPress={()=>onPlay(song)} label={`Reproducir ${song.nombre}`}/></View>
+    </View>
+    <Hoverable onPress={open} accessibilityLabel={`Ver detalles de ${song.nombre}`}
+      hoverStyle={{opacity:.8}} style={{borderRadius:10,paddingVertical:2}}>
       <Text numberOfLines={1} style={styles.railTitle}>{song.nombre}</Text>
       <Text numberOfLines={1} style={styles.railMeta}>{song.artistaNombre}</Text>
-    </>}
-  </Hoverable>;
+    </Hoverable>
+  </View>;
 }
 function Quick({icon,title,subtitle,onPress,tint,cover,index}){
   return <Hoverable onPress={onPress} hoverStyle={{backgroundColor:'rgba(42,242,208,.12)',borderColor:'rgba(42,242,208,.4)'}} style={styles.quick} accessibilityLabel={title}>
