@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/music-listener-experience-v07]
+    branches: [main, feat/music-listener-experience-v07]
 jobs:
   check-backend:
     runs-on: ubuntu-latest
