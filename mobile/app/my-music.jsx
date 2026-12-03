@@ -1,4 +1,4 @@
-import React,{useCallback,useState} from 'react';
+import React,{useCallback,useEffect,useState} from 'react';
 import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,Image,Linking,StyleSheet,Platform,useWindowDimensions} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
@@ -21,10 +21,20 @@ export default function MyMusic(){
  const desktop=width>=1000;
  const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]);
  const [status,setStatus]=useState('Todas'),[editing,setEditing]=useState(null),[form,setForm]=useState(initial);
- const [file,setFile]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const [file,setFile]=useState(null),[coverFile,setCoverFile]=useState(null),[coverPreview,setCoverPreview]=useState(null);
+ const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [error,setError]=useState(''),[notice,setNotice]=useState('');
  const [qrSong,setQrSong]=useState(null),[qrFailed,setQrFailed]=useState(false);
  const set=(key,value)=>setForm(s=>({...s,[key]:value}));
+ useEffect(()=>{
+   if(!coverFile){setCoverPreview(null);return;}
+   if(Platform.OS==='web'&&coverFile.file&&typeof URL!=='undefined'){
+     const url=URL.createObjectURL(coverFile.file);
+     setCoverPreview(url);
+     return()=>URL.revokeObjectURL(url);
+   }
+   setCoverPreview(coverFile.uri||null);
+ },[coverFile]);
  const load=useCallback(()=>{
    if(!token||user?.rol!=='usuario')return;
    let active=true;setLoading(true);
@@ -40,11 +50,11 @@ export default function MyMusic(){
  const shown=songs.filter(s=>status==='Todas'||(status==='Pendientes'&&s.estado==='pendiente')||
    (status==='Publicadas'&&s.estado==='publicada')||(status==='Desactivadas'&&s.estado==='desactivada'));
  function edit(song){
-   setError('');setNotice('');setEditing(song._id);setFile(null);setConfirmed(false);
+   setError('');setNotice('');setEditing(song._id);setFile(null);setCoverFile(null);setConfirmed(false);
    setForm({nombre:song.nombre||'',artistaNombre:song.artistaNombre||'',generoId:String(song.generoId?._id||song.generoId||''),
      duracion:String(song.duracion||180),licencia:song.licencia||'',tipo:song.tipo||'cancion',clasificacion:song.clasificacion||'todo_publico'});
  }
- function clear(){setEditing(null);setForm(initial);setFile(null);setConfirmed(false);setError('');setNotice('');}
+ function clear(){setEditing(null);setForm(initial);setFile(null);setCoverFile(null);setConfirmed(false);setError('');setNotice('');}
  async function pick(){
    setError('');
    try{
@@ -57,6 +67,21 @@ export default function MyMusic(){
        setFile(audio);
      }
    }catch(e){setError(e.message||'No se pudo seleccionar el audio.');}
+ }
+ async function pickCover(){
+   setError('');
+   try{
+     const result=await DocumentPicker.getDocumentAsync({
+       type:['image/jpeg','image/png','image/webp'],copyToCacheDirectory:true
+     });
+     const image=result.assets?.[0];
+     if(!result.canceled&&image){
+       if(image.size>4*1024*1024)return setError('La portada supera los 4 MB.');
+       if(image.mimeType&&!['image/jpeg','image/png','image/webp'].includes(image.mimeType))
+         return setError('Selecciona una imagen JPG, PNG o WEBP.');
+       setCoverFile(image);
+     }
+   }catch(e){setError(e.message||'No se pudo seleccionar la portada.');}
  }
  async function save(){
    setError('');setNotice('');
@@ -85,12 +110,19 @@ export default function MyMusic(){
        }else{
          payload.append('audio',{uri:file.uri,name:file.name||'audio.mp3',type:file.mimeType||'audio/mpeg'});
        }
+       if(coverFile){
+         if(Platform.OS==='web'&&coverFile.file){
+           payload.append('cover',coverFile.file,coverFile.name||'portada.jpg');
+         }else{
+           payload.append('cover',{uri:coverFile.uri,name:coverFile.name||'portada.jpg',type:coverFile.mimeType||'image/jpeg'});
+         }
+       }
        const response=await fetch(`${API_URL}/me/submissions`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:payload});
        const result=await response.json().catch(()=>({}));
        if(!response.ok)throw new Error(result.error||'No se pudo enviar la canción.');
        setNotice('Tu canción fue enviada y está pendiente de revisión administrativa.');
      }
-     setEditing(null);setForm(initial);setFile(null);setConfirmed(false);
+     setEditing(null);setForm(initial);setFile(null);setCoverFile(null);setConfirmed(false);
      const updated=await request('/me/songs',{token});setSongs(updated||[]);
      setStatus('Todas');
    }catch(e){setError(e.message||'No fue posible guardar.');}
@@ -151,6 +183,7 @@ export default function MyMusic(){
            <View style={styles.qrFrame}><Image source={{uri:`${API_URL}/songs/${qrSong._id}/qr.png`}} style={styles.qrImage} onError={()=>setQrFailed(true)} accessibilityLabel={`QR de ${qrSong.nombre}`}/></View>
            <Text style={styles.qrHint}>Quien lo escanee abre tu canción en MusicAlg (debe iniciar sesión para escucharla).</Text>
            <OutlineButton small icon="download" onPress={()=>Linking.openURL(`${API_URL}/songs/${qrSong._id}/qr.png`)}>Abrir / guardar imagen del QR</OutlineButton>
+           <OutlineButton small icon="play" onPress={()=>router.push({pathname:'/song/[id]',params:{id:String(qrSong._id)}})}>Ver página de reproducción</OutlineButton>
          </>:<View style={styles.qrWait}>
            <Icon name="qr" size={54} color="#2B6F66" stroke={1.4}/>
            <Text style={styles.qrHint}>{qrSong.estado==='publicada'
@@ -161,9 +194,25 @@ export default function MyMusic(){
        <View style={styles.formCard}>
          <Text style={styles.formTitle}>{editing?'Editar canción':'Subir una canción'}</Text>
          <Text style={styles.formSub}>{editing?'Actualiza los datos de esta publicación.':'Completa los datos de tu audio para enviarlo a revisión.'}</Text>
-         <View style={styles.coverArea}><Cover size={92}/><View style={{flex:1,minWidth:0}}>
-           <Text style={styles.coverTitle}>Portada de tu canción</Text><Text style={styles.coverSub}>Por ahora se utiliza la portada predeterminada. La carga de imágenes llegará en otra actualización.</Text>
-         </View></View>
+         <View style={styles.coverArea}>
+           <Cover size={92} uri={coverPreview||(editing?songs.find(s=>s._id===editing)?.portadaUrl:null)}/>
+           <View style={{flex:1,minWidth:0}}>
+             <Text style={styles.coverTitle}>Portada de tu canción</Text>
+             {editing?<Text style={styles.coverSub}>Portada actual de esta canción.</Text>:<>
+               <Text style={styles.coverSub}>JPG, PNG o WEBP · Máximo 4 MB. Opcional: si no eliges una imagen, usaremos la portada predeterminada.</Text>
+               <View style={styles.coverActions}>
+                 <Hoverable onPress={pickCover} accessibilityLabel="Elegir imagen de portada"
+                   hoverStyle={{backgroundColor:'rgba(42,242,208,.2)'}} style={styles.coverPicker}>
+                   <Icon name="upload" size={16} color={c.aqua}/>
+                   <Text style={styles.coverPickerText}>{coverFile?'Cambiar imagen':'Elegir portada'}</Text>
+                 </Hoverable>
+                 {!!coverFile&&<Hoverable onPress={()=>setCoverFile(null)} accessibilityLabel="Quitar imagen seleccionada"
+                   style={styles.coverRemove}><Icon name="close" size={14} color={ink.muted}/><Text style={styles.coverRemoveText}>Quitar</Text></Hoverable>}
+               </View>
+               {!!coverFile&&<Text style={styles.coverFilename} numberOfLines={1}>✓ {coverFile.name}</Text>}
+             </>}
+           </View>
+         </View>
          {input('nombre','Nombre de la canción *','Escribe el título')}
          {input('artistaNombre','Artista *','Nombre artístico')}
          <Text style={styles.fieldLabel}>Género musical *</Text>
@@ -215,6 +264,12 @@ const styles=StyleSheet.create({
  formTitle:{fontSize:21,fontWeight:'900',color:c.ink},formSub:{fontSize:14,color:ink.muted,lineHeight:20,marginTop:7,marginBottom:21},
  coverArea:{flexDirection:'row',alignItems:'center',gap:15,padding:14,backgroundColor:'#122E2E',borderRadius:16,marginBottom:17},
  coverTitle:{color:c.ink,fontSize:14,fontWeight:'900'},coverSub:{color:ink.muted,fontSize:12,lineHeight:18,marginTop:5},
+ coverActions:{flexDirection:'row',gap:8,alignItems:'center',flexWrap:'wrap',marginTop:12},
+ coverPicker:{flexDirection:'row',alignItems:'center',gap:7,borderWidth:1,borderColor:'rgba(42,242,208,.55)',borderRadius:12,paddingVertical:9,paddingHorizontal:12},
+ coverPickerText:{color:c.aqua,fontSize:13,fontWeight:'850'},
+ coverRemove:{flexDirection:'row',alignItems:'center',gap:3,padding:9},
+ coverRemoveText:{color:ink.muted,fontSize:12},
+ coverFilename:{color:'#A6FFE4',fontSize:11,marginTop:8},
  field:{marginBottom:16},fieldLabel:{color:c.ink,fontWeight:'800',fontSize:14,marginBottom:10},
  input:{minHeight:51,borderRadius:12,borderWidth:1,borderColor:'#26504F',backgroundColor:'#061619',color:c.ink,paddingHorizontal:14},
  choices:{flexDirection:'row',flexWrap:'wrap',gap:3,marginBottom:18},
