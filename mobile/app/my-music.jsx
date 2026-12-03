@@ -182,16 +182,17 @@ export default function MyMusic(){
          </View>
          <Text style={styles.qrTitle} numberOfLines={2}>{qrSong.nombre}</Text>
          {qrSong.estado==='publicada'&&!qrFailed?<>
-           <View style={styles.qrFrame}><Image source={{uri:`${API_URL}/songs/${qrSong._id}/qr.png`}} style={styles.qrImage} onError={()=>setQrFailed(true)} accessibilityLabel={`QR de ${qrSong.nombre}`}/></View>
+           <View style={styles.qrFrame}><Image source={{uri:`${API_URL}/songs/${qrSong._id}/qr.png?v=2`}} style={styles.qrImage} onError={()=>setQrFailed(true)} accessibilityLabel={`QR de ${qrSong.nombre}`}/></View>
            <Text style={styles.qrHint}>Quien lo escanee abre tu canción en MusicAlg (debe iniciar sesión para escucharla).</Text>
-           <OutlineButton small icon="download" onPress={()=>Linking.openURL(`${API_URL}/songs/${qrSong._id}/qr.png`)}>Abrir / guardar imagen del QR</OutlineButton>
+           <OutlineButton small icon="download" onPress={()=>Linking.openURL(`${API_URL}/songs/${qrSong._id}/qr.png?v=2`)}>Abrir / guardar imagen del QR</OutlineButton>
            <OutlineButton small icon="play" onPress={()=>router.push({pathname:'/song/[id]',params:{id:String(qrSong._id)}})}>Ver página de reproducción</OutlineButton>
          </>:<View style={styles.qrWait}>
            <Icon name="qr" size={54} color="#2B6F66" stroke={1.4}/>
            <Text style={styles.qrHint}>{qrSong.estado==='publicada'
-             ?'El código QR no está disponible todavía: falta configurar la URL pública de la app (PUBLIC_APP_URL) en el backend.'
+             ?'No se pudo mostrar el código QR. Revisa la conexión, PUBLIC_APP_URL y abre la imagen para diagnosticar el error.'
              :qrSong.estado==='pendiente'?'Tu código QR se activará en cuanto un administrador apruebe esta canción.':'Esta canción está desactivada, por eso su código QR no está disponible.'}</Text>
          </View>}
+         {qrSong.estado==='publicada'&&qrFailed&&<OutlineButton small icon="download" onPress={()=>Linking.openURL(`${API_URL}/songs/${qrSong._id}/qr.png?v=2`)}>Abrir QR para revisar el error</OutlineButton>}
        </View>}
        <View style={styles.formCard}>
          <Text style={styles.formTitle}>{editing?'Editar canción':'Subir una canción'}</Text>
