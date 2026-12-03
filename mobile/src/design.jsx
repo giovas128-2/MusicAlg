@@ -195,32 +195,35 @@ export function SongLine({song,index=0,onError,right,compact=false,queue,numbere
     if(isCurrent){toggle();return;}
     try{await playSong(song,queue);}catch(e){onError?.(e.message);}
   };
-  return <Hoverable onPress={play} accessibilityLabel={`Reproducir ${song.nombre}`}
-    hoverStyle={{backgroundColor:'rgba(42,242,208,.07)'}}
-    style={[styles.songLine,dense&&{minHeight:60,paddingVertical:6},isCurrent&&{backgroundColor:'rgba(42,242,208,.09)'}]}>
-    {({hovered,focused})=><>
-      {(numbered||!narrow)&&<View style={styles.songIndex}>
-        {isCurrent?<Equalizer playing={playing} size={15}/>:hovered?<Icon name="play" size={15} color={c.ink}/>:
-          <Text style={styles.songNumber}>{numbered?index+1:'♪'}</Text>}
-      </View>}
-      <Cover uri={song.portadaUrl} size={dense?42:52} index={index}/>
-      <View style={styles.songText}>
-        <Text numberOfLines={1} style={[styles.songTitle,isCurrent&&{color:c.aqua}]}>{song.nombre}</Text>
-        <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:4}}>
-          {song.clasificacion==='explicita'&&<View style={styles.explicit}><Text style={styles.explicitText}>E</Text></View>}
-          <Text numberOfLines={1} style={[styles.songMeta,{flexShrink:1}]}>{song.artistaNombre||'Artista'}{song.generoId?.nombre?' · '+song.generoId.nombre:''}</Text>
+  // La fila es un View: el botón para reproducir, favoritos y playlist son hermanos.
+  // Evita el DOM inválido <button> dentro de <button> de React Native Web.
+  return <View style={[styles.songLine,dense&&{minHeight:60,paddingVertical:6},isCurrent&&{backgroundColor:'rgba(42,242,208,.09)'}]}>
+    <Hoverable onPress={play} accessibilityLabel={`Reproducir ${song.nombre}`}
+      hoverStyle={{backgroundColor:'rgba(42,242,208,.07)'}} style={styles.songMainButton}>
+      {({hovered})=><>
+        {(numbered||!narrow)&&<View style={styles.songIndex}>
+          {isCurrent?<Equalizer playing={playing} size={15}/>:hovered?<Icon name="play" size={15} color={c.ink}/>:
+            <Text style={styles.songNumber}>{numbered?index+1:'♪'}</Text>}
+        </View>}
+        <Cover uri={song.portadaUrl} size={dense?42:52} index={index}/>
+        <View style={styles.songText}>
+          <Text numberOfLines={1} style={[styles.songTitle,isCurrent&&{color:c.aqua}]}>{song.nombre}</Text>
+          <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:4}}>
+            {song.clasificacion==='explicita'&&<View style={styles.explicit}><Text style={styles.explicitText}>E</Text></View>}
+            <Text numberOfLines={1} style={[styles.songMeta,{flexShrink:1}]}>{song.artistaNombre||'Artista'}{song.generoId?.nombre?' · '+song.generoId.nombre:''}</Text>
+          </View>
         </View>
-      </View>
-      <Hoverable onPress={()=>toggleFavorite(song)} accessibilityLabel={liked?'Quitar de favoritos':'Añadir a favoritos'} hoverStyle={{transform:[{scale:1.15}]}} style={styles.rowIcon}>
-        <Icon name="heart" size={19} color={liked?c.aqua:'#A4ADB8'} fill={liked}/>
-      </Hoverable>
-      {!!song.duracion&&!narrow&&<Text style={styles.duration}>{duration(song.duracion)}</Text>}
-      {!narrow&&<Hoverable onPress={()=>openPicker(song)} accessibilityLabel="Añadir a una playlist" hoverStyle={{transform:[{scale:1.15}]}} style={styles.rowIcon}>
-        <Icon name="plus" size={19} color="#A4ADB8"/>
-      </Hoverable>}
-      {right||<PlayFab size={36} playing={playing} onPress={play} label={`${playing?'Pausar':'Reproducir'} ${song.nombre}`}/>}
-    </>}
-  </Hoverable>;
+      </>}
+    </Hoverable>
+    <Hoverable onPress={()=>toggleFavorite(song)} accessibilityLabel={liked?'Quitar de favoritos':'Añadir a favoritos'} hoverStyle={{transform:[{scale:1.15}]}} style={styles.rowIcon}>
+      <Icon name="heart" size={19} color={liked?c.aqua:'#A4ADB8'} fill={liked}/>
+    </Hoverable>
+    {!!song.duracion&&!narrow&&<Text style={styles.duration}>{duration(song.duracion)}</Text>}
+    {!narrow&&<Hoverable onPress={()=>openPicker(song)} accessibilityLabel="Añadir a una playlist" hoverStyle={{transform:[{scale:1.15}]}} style={styles.rowIcon}>
+      <Icon name="plus" size={19} color="#A4ADB8"/>
+    </Hoverable>}
+    {right||<PlayFab size={36} playing={playing} onPress={play} label={`${playing?'Pausar':'Reproducir'} ${song.nombre}`}/>}
+  </View>;
 }
 
 const tileHover={backgroundColor:'#292E35',borderColor:'#48535B',transform:[{translateY:-4}],...(web?{boxShadow:'0 16px 36px rgba(0,0,0,.5), 0 0 0 1px rgba(42,242,208,.18)'}:{})};
@@ -320,6 +323,7 @@ const styles=StyleSheet.create({
   pillActive:{backgroundColor:c.aqua,borderColor:c.aqua},
   pillText:{color:c.ink,fontWeight:'800',fontSize:14},pillTextActive:{color:'#00332B'},
   songLine:{paddingVertical:8,paddingHorizontal:10,borderRadius:14,flexDirection:'row',alignItems:'center',gap:12,minHeight:70},
+  songMainButton:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:12,paddingVertical:4,borderRadius:12},
   songIndex:{width:26,alignItems:'center',justifyContent:'center'},songNumber:{color:'#A4ADB8',fontSize:14,fontWeight:'700'},
   songText:{flex:1,minWidth:0},songTitle:{color:c.ink,fontSize:14.5,fontWeight:'800'},
   songMeta:{color:ink.muted,fontSize:14},
