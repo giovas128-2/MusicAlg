@@ -48,7 +48,7 @@ export default function SongDetail(){
      <View style={[styles.qrCard,wide&&{flexDirection:'row',alignItems:'center',gap:28}]}>
        <LinearGradient pointerEvents="none" colors={['rgba(42,242,208,.14)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
        <View style={styles.qrFrame}>
-         {qrDisponible&&!qrFailed?<Image style={styles.qrImage} source={{uri:`${API_URL}/songs/${song._id}/qr.png?v=2`}} onError={()=>setQrFailed(true)} accessibilityLabel={`Código QR de ${song.nombre}`}/>:
+         {qrDisponible&&!qrFailed?<Image style={styles.qrImage} source={{uri:`${API_URL}/songs/${song._id}/qr.png?v=3`}} onError={()=>setQrFailed(true)} accessibilityLabel={`Código QR de ${song.nombre}`}/>:
            <View style={[styles.qrImage,{alignItems:'center',justifyContent:'center',backgroundColor:'#0B1A1D'}]}><Icon name="qr" size={70} color="#2B6F66" stroke={1.4}/></View>}
        </View>
        <View style={{flex:1,minWidth:0}}>
@@ -58,7 +58,7 @@ export default function SongDetail(){
            ?'El código QR estará disponible cuando se configure la URL pública de MusicAlg (PUBLIC_APP_URL) en el backend.'
            :qrFailed?'No se pudo mostrar el QR. Comprueba la conexión, PUBLIC_APP_URL y que el backend esté actualizado.'
            :'Escanea el código para abrir esta canción en MusicAlg. Quien lo escanee debe iniciar sesión para escucharla.'}</Text>
-         {qrDisponible&&<OutlineButton small icon="download" style={{marginTop:12}} onPress={()=>Linking.openURL(`${API_URL}/songs/${song._id}/qr.png?v=2`)}>Abrir QR en otra pestaña</OutlineButton>}
+         {qrDisponible&&<OutlineButton small icon="download" style={{marginTop:12}} onPress={()=>Linking.openURL(`${API_URL}/songs/${song._id}/qr.png?v=3`)}>Abrir QR en otra pestaña</OutlineButton>}
        </View>
      </View>
      {!!song.artistaId&&<Hoverable onPress={()=>router.push({pathname:'/artist/[id]',params:{id:String(song.artistaId._id||song.artistaId)}})}
