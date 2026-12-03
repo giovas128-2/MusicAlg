@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -15,7 +16,7 @@ import QRCode from 'qrcode';
 import {seedElectronicReferences} from './electronic-reference-seed.js';
 import { z } from 'zod';
 import { Usuario, Empleado, Genero, Artista, ArtistaSeguido, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
-import { subirAudio, crearEnlaceTemporal } from './storage.js';
+import { subirAudio, crearEnlaceTemporal, subirPortada, obtenerPortada } from './storage.js';
 
 for (const k of ['MONGODB_URI','JWT_SECRET']) {
   if (!process.env[k] || process.env[k].startsWith('REEMPLAZAR')) throw new Error(`Configura ${k} en backend/.env`);
@@ -71,9 +72,12 @@ function albumForClient(record,req){
 app.use('/api/auth', rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false}));
 const asyncRoute = f => (req,res,next) => Promise.resolve(f(req,res,next)).catch(next);
 const fail = (message,status=400) => { const err=new Error(message);err.status=status;throw err; };
-const upload = multer({ storage:multer.memoryStorage(), limits:{fileSize:25*1024*1024,files:1}, fileFilter(_req,f,cb){
-  if (!['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/ogg'].includes(f.mimetype)) return cb(new Error('Solo audio MP3, WAV, M4A u OGG.'));
-  cb(null,true);
+const upload = multer({storage:multer.memoryStorage(),limits:{fileSize:25*1024*1024,files:2},fileFilter(_req,f,cb){
+  const audio=['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/ogg'];
+  const image=['image/jpeg','image/png','image/webp'];
+  if(f.fieldname==='audio'&&audio.includes(f.mimetype))return cb(null,true);
+  if(f.fieldname==='cover'&&image.includes(f.mimetype))return cb(null,true);
+  cb(new Error('Archivo no permitido. Audio: MP3, WAV, M4A u OGG. Portada: JPG, PNG o WEBP.'));
 }});
 function asId(value){if(!mongoose.isValidObjectId(value)) fail('ID inválido');return value;}
 function schemaCheck(schema,data){const result=schema.safeParse(data);if(!result.success)fail(result.error.issues.map(x=>x.message).join('; '));return result.data;}
@@ -260,6 +264,15 @@ app.get('/api/songs/:id',auth,asyncRoute(async(req,res)=>{
   if(!song)fail('Canción no disponible.',404);
   res.json({song,qrDisponible:/^https?:\/\//i.test(String(process.env.PUBLIC_APP_URL||''))});
 }));
+// Sirve portadas desde el bucket B2 privado. La URL relativa sigue funcionando al migrar de localhost a Alwaysdata.
+app.get('/api/songs/:id/cover',asyncRoute(async(req,res)=>{
+  const song=await Cancion.findOne({_id:asId(req.params.id),estado:{$ne:'desactivada'}}).select('+portadaKey');
+  if(!song?.portadaKey)fail('Portada no disponible.',404);
+  const {body,mime,size}=await obtenerPortada(song.portadaKey);
+  res.type(mime).set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','public, max-age=900');
+  if(size!=null)res.set('Content-Length',String(size));
+  await pipeline(body,res);
+}));
 app.get('/api/songs/:id/playback',auth,asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'}).select('+audioKey');
   if(!song)fail('Canción no disponible.',404);
@@ -272,7 +285,7 @@ app.get('/api/songs/:id/qr.png',asyncRoute(async(req,res)=>{
   if(!song)fail('Canción no disponible.',404);
   const appUrl=String(process.env.PUBLIC_APP_URL||'').trim();
   if(!/^https?:\/\//i.test(appUrl))fail('Configura PUBLIC_APP_URL para compartir el QR.',503);
-  const target=new URL(`/song/${encodeURIComponent(String(song._id))}`,appUrl.replace(/\/$/,'')+'/');
+  const target=new URL(`${appUrl.replace(/\/+$/,'')}/song/${encodeURIComponent(String(song._id))}`);
   const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
     color:{dark:'#043B34',light:'#FFFFFF'}});
   res.type('png').set('Cache-Control','public, max-age=3600').send(png);
@@ -536,22 +549,28 @@ app.post('/api/admin/genres',auth,can('genres:manage'),asyncRoute(async(req,res)
 async function createSong(req,res){
   const fields=schemaCheck(songSchema,req.body);
   const genero=await Genero.exists({_id:asId(fields.generoId),activo:true});if(!genero)fail('El género no existe.',400);
-  if(!req.file)fail('Adjunta un archivo de audio.');
-  const {key,mime}=await subirAudio(req.file,req.user._id);
+  const audio=req.files?.audio?.[0],cover=req.files?.cover?.[0];
+  if(!audio)fail('Adjunta un archivo de audio.');
+  if(cover?.size>4*1024*1024)fail('La portada supera los 4 MB.');
+  const {key,mime}=await subirAudio(audio,req.user._id);
+  const coverKey=cover?await subirPortada(cover,req.user._id):null;
+  const songId=new mongoose.Types.ObjectId();
   const song=await Cancion.create({
-    ...fields, derechosConfirmados:true, audioKey:key, audioMime:mime,
+    _id:songId,...fields, derechosConfirmados:true, audioKey:key, audioMime:mime,
+    portadaKey:coverKey||undefined,
+    portadaUrl:coverKey?`/api/songs/${String(songId)}/cover`:undefined,
     origen:'propio',creadoPor:req.user._id,estado:'pendiente',
     qrCodigo:randomBytes(7).toString('hex')
   });
   if(process.env.PUBLIC_APP_URL){
-    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${process.env.PUBLIC_APP_URL.replace(/\/$/,'')}/song/${song._id}`});
+    await QRCancion.create({cancionId:song._id,codigo:song.qrCodigo,urlDestino:`${process.env.PUBLIC_APP_URL.replace(/\/+$/,'')}/song/${song._id}`});
   }
   await Solicitud.create({usuarioId:req.user._id,cancionId:song._id});
   await audit(req.user,'solicitar','canciones',song._id);
   res.status(201).json({song:presentSong(song)});
 }
 // Solo las cuentas de usuario crean canciones; el administrador no tiene una ruta de carga.
-app.post('/api/me/submissions',auth,onlyListener,upload.single('audio'),asyncRoute((req,res)=>createSong(req,res)));
+app.post('/api/me/submissions',auth,onlyListener,upload.fields([{name:'audio',maxCount:1},{name:'cover',maxCount:1}]),asyncRoute((req,res)=>createSong(req,res)));
 app.get('/api/me/submissions',auth,onlyListener,asyncRoute(async(req,res)=>res.json(await Solicitud.find({usuarioId:req.user._id}).populate('cancionId','nombre estado').sort({createdAt:-1}))));
 app.get('/api/admin/submissions',auth,can('songs:review'),asyncRoute(async(req,res)=>res.json(await Solicitud.find({estado:'pendiente'}).populate('cancionId','nombre artistaNombre').sort({createdAt:1}))));
 app.post('/api/admin/submissions/:id/approve',auth,can('songs:review'),asyncRoute(async(req,res)=>{
@@ -686,7 +705,7 @@ app.use((err,_req,res,_next)=>{
   if(err.code===11000)return res.status(409).json({error:'Registro duplicado.'});
   if(err instanceof multer.MulterError)return res.status(400).json({error:`Archivo rechazado: ${err.message}`});
   if(err.name==='ValidationError' || err.name==='CastError')return res.status(400).json({error:'Datos inválidos.'});
-  if(err.message==='Solo audio MP3, WAV, M4A u OGG.')return res.status(400).json({error:err.message});
+  if(err.message?.startsWith('Archivo no permitido.'))return res.status(400).json({error:err.message});
   console.error(err);
   res.status(err.status||500).json({error:err.status?err.message:'Error interno del servidor.'});
 });
