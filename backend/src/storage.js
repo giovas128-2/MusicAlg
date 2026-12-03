@@ -28,6 +28,30 @@ export async function subirAudio(file, userId) {
   await client().send(new PutObjectCommand({ Bucket: process.env.B2_BUCKET, Key: key, Body: file.buffer, ContentType: file.mimetype }));
   return { key, mime: file.mimetype };
 }
+// Portadas con acceso privado en Backblaze B2. Nunca se hace público el bucket.
+const coverTypes={
+  'image/jpeg':{ext:'jpg',valid:b=>b.length>=3&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff},
+  'image/png':{ext:'png',valid:b=>b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))},
+  'image/webp':{ext:'webp',valid:b=>b.length>=12&&b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP'}
+};
+export async function subirPortada(file,userId){
+  if(!file)return null;
+  const type=coverTypes[file.mimetype];
+  if(!type||!type.valid(file.buffer)||file.size>4*1024*1024){
+    const e=new Error('Portada no válida. Usa JPG, PNG o WEBP de máximo 4 MB.');e.status=400;throw e;
+  }
+  const key=`portadas/${String(userId)}/${randomUUID()}.${type.ext}`;
+  await client().send(new PutObjectCommand({
+    Bucket:process.env.B2_BUCKET,Key:key,Body:file.buffer,ContentType:file.mimetype,
+    CacheControl:'public, max-age=86400'
+  }));
+  return key;
+}
+export async function obtenerPortada(key){
+  const response=await client().send(new GetObjectCommand({Bucket:process.env.B2_BUCKET,Key:key}));
+  return {body:response.Body,mime:response.ContentType||'application/octet-stream',size:response.ContentLength};
+}
+
 export async function crearEnlaceTemporal(key) {
   return getSignedUrl(client(), new GetObjectCommand({ Bucket: process.env.B2_BUCKET, Key: key }), { expiresIn: 300 });
 }
