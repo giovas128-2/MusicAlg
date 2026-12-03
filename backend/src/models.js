@@ -62,7 +62,7 @@ const songSchema = new Schema({
   generoId: { ...id, ref: 'Genero', required: true },
   generosSecundarios: [{ ...id, ref: 'Genero' }],
   clasificacion: { type: String, enum: ['todo_publico','explicita'], default: 'todo_publico' },
-  fecha: Date, portadaUrl: String,
+  fecha: Date, portadaUrl: String, portadaKey: {type:String,select:false},
   artistaId: { ...id, ref: 'Artista' }, albumId: { ...id, ref: 'Album' },
   artistaNombre: { type: String, required: true, trim: true },
   audioKey: { type: String, required: true, select: false },
