@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {View,Text,Image,ActivityIndicator,StyleSheet,Platform,useWindowDimensions} from 'react-native';
+import {View,Text,Image,Linking,ActivityIndicator,StyleSheet,Platform,useWindowDimensions} from 'react-native';
 import {router,useLocalSearchParams,Redirect} from 'expo-router';
 import {LinearGradient} from 'expo-linear-gradient';
 import {useSession} from '../../src/session';
@@ -14,10 +14,10 @@ import Icon from '../../src/icons';
 export default function SongDetail(){
  const {id}=useLocalSearchParams(),{token,ready}=useSession(),{playSong,song:current,status,toggle}=useMusicPlayer(),{width}=useWindowDimensions();
  const {favorites,toggleFavorite,openPicker}=useLibrary();
- const [qrDisponible,setQrDisponible]=useState(false);
+ const [qrDisponible,setQrDisponible]=useState(false),[qrFailed,setQrFailed]=useState(false);
  const [song,setSong]=useState(null);
  const [loading,setLoading]=useState(true),[error,setError]=useState('');
- useEffect(()=>{if(!token||typeof id!=='string')return;let active=true;setLoading(true);
+ useEffect(()=>{if(!token||typeof id!=='string')return;let active=true;setLoading(true);setQrFailed(false);
    request(`/songs/${encodeURIComponent(id)}`,{token})
      .then(r=>{if(!active)return;setSong(r.song);setQrDisponible(!!r.qrDisponible);})
      .catch(e=>{if(active)setError(e.message||'No se pudo cargar la canción.');})
@@ -48,15 +48,17 @@ export default function SongDetail(){
      <View style={[styles.qrCard,wide&&{flexDirection:'row',alignItems:'center',gap:28}]}>
        <LinearGradient pointerEvents="none" colors={['rgba(42,242,208,.14)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
        <View style={styles.qrFrame}>
-         {qrDisponible?<Image style={styles.qrImage} source={{uri:`${API_URL}/songs/${song._id}/qr.png`}} accessibilityLabel={`Código QR de ${song.nombre}`}/>:
+         {qrDisponible&&!qrFailed?<Image style={styles.qrImage} source={{uri:`${API_URL}/songs/${song._id}/qr.png?v=2`}} onError={()=>setQrFailed(true)} accessibilityLabel={`Código QR de ${song.nombre}`}/>:
            <View style={[styles.qrImage,{alignItems:'center',justifyContent:'center',backgroundColor:'#0B1A1D'}]}><Icon name="qr" size={70} color="#2B6F66" stroke={1.4}/></View>}
        </View>
        <View style={{flex:1,minWidth:0}}>
          <Badge>Código QR</Badge>
          <Text style={styles.qrTitle}>Comparte esta canción</Text>
-         <Text style={styles.qrCaption}>{qrDisponible
-           ?'Escanea el código para abrir esta canción en MusicAlg. Quien lo escanee debe iniciar sesión para escucharla.'
-           :'El código QR estará disponible cuando se configure la URL pública de MusicAlg (PUBLIC_APP_URL) en el backend.'}</Text>
+         <Text style={styles.qrCaption}>{!qrDisponible
+           ?'El código QR estará disponible cuando se configure la URL pública de MusicAlg (PUBLIC_APP_URL) en el backend.'
+           :qrFailed?'No se pudo mostrar el QR. Comprueba la conexión, PUBLIC_APP_URL y que el backend esté actualizado.'
+           :'Escanea el código para abrir esta canción en MusicAlg. Quien lo escanee debe iniciar sesión para escucharla.'}</Text>
+         {qrDisponible&&<OutlineButton small icon="download" style={{marginTop:12}} onPress={()=>Linking.openURL(`${API_URL}/songs/${song._id}/qr.png?v=2`)}>Abrir QR en otra pestaña</OutlineButton>}
        </View>
      </View>
      {!!song.artistaId&&<Hoverable onPress={()=>router.push({pathname:'/artist/[id]',params:{id:String(song.artistaId._id||song.artistaId)}})}
