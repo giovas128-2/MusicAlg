@@ -124,7 +124,7 @@ async function publicAccount(u){
 }
 function presentSong(song){
   const s=song.toObject ? song.toObject() : {...song};
-  delete s.audioKey; delete s.derechosConfirmados;
+  delete s.audioKey; delete s.portadaKey; delete s.derechosConfirmados;
   return s;
 }
 async function audit(user,accion,modulo,registroId){await Bitacora.create({usuarioId:user._id,accion,modulo,registroId});}
