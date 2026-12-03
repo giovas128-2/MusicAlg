@@ -259,7 +259,7 @@ app.get('/api/referencias/electronica/:clave/qr.png',asyncRoute(async(req,res)=>
   const target=new URL(`${appUrl}/referencia/${encodeURIComponent(item.clave)}`);
   const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
     color:{dark:'#043B34',light:'#FFFFFF'}});
-  res.type('png').set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','public, max-age=3600').send(png);
+  res.type('png').set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','no-store').send(png);
 }));
 app.get('/api/songs',auth,asyncRoute(async(req,res)=>{
   const page=Math.max(1,Math.min(1000,Number(req.query.page)||1));
@@ -304,7 +304,7 @@ app.get('/api/songs/:id/qr.png',asyncRoute(async(req,res)=>{
   const target=new URL(`${appUrl.replace(/\/+$/,'')}/song/${encodeURIComponent(String(song._id))}`);
   const png=await QRCode.toBuffer(target.href,{type:'png',width:420,margin:2,
     color:{dark:'#043B34',light:'#FFFFFF'}});
-  res.type('png').set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','public, max-age=3600').send(png);
+  res.type('png').set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','no-store').send(png);
 }));
 app.post('/api/songs/:id/played',auth,asyncRoute(async(req,res)=>{
   const song=await Cancion.findOne({_id:asId(req.params.id),estado:'publicada'});
