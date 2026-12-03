@@ -118,22 +118,25 @@ export default function MyMusic(){
        <Section title="Tu catálogo" subtitle={`${songs.length} canciones registradas`}>
          <View style={styles.filters}>{statuses.map(t=><Pill key={t} label={`${t} (${counts[t]})`} active={status===t} onPress={()=>setStatus(t)}/>)}</View>
          {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:20}}/>}
-         {shown.map((song,i)=><Hoverable key={song._id} onPress={()=>edit(song)} accessibilityLabel={`Editar ${song.nombre}`}
-           hoverStyle={{borderColor:'rgba(42,242,208,.5)',backgroundColor:'rgba(42,242,208,.06)'}}
+         {shown.map((song,i)=><View key={song._id}
            style={[styles.songCard,editing===song._id&&{borderColor:c.aqua}]}>
-           <Cover uri={song.portadaUrl} size={57} index={i}/>
-           <View style={{flex:1,minWidth:0}}><Text style={styles.songTitle} numberOfLines={1}>{song.nombre}</Text>
-             <Text style={styles.songMeta} numberOfLines={1}>{song.artistaNombre} · {duration(song.duracion)}</Text>
-             <View style={[styles.status,{backgroundColor:song.estado==='publicada'?'#153D36':'#3B3028'}]}>
-               <Text style={[styles.statusText,{color:song.estado==='publicada'?'#82F5D2':'#F8C69B'}]}>
-                 {song.estado==='publicada'?'✓ Publicada':song.estado==='pendiente'?'◷ Pendiente de aprobación':'Desactivada'}
-               </Text>
+           <Hoverable onPress={()=>edit(song)} accessibilityLabel={`Editar ${song.nombre}`}
+             hoverStyle={{backgroundColor:'rgba(42,242,208,.06)'}}
+             style={styles.songMain}>
+             <Cover uri={song.portadaUrl} size={57} index={i}/>
+             <View style={{flex:1,minWidth:0}}><Text style={styles.songTitle} numberOfLines={1}>{song.nombre}</Text>
+               <Text style={styles.songMeta} numberOfLines={1}>{song.artistaNombre} · {duration(song.duracion)}</Text>
+               <View style={[styles.status,{backgroundColor:song.estado==='publicada'?'#153D36':'#3B3028'}]}>
+                 <Text style={[styles.statusText,{color:song.estado==='publicada'?'#82F5D2':'#F8C69B'}]}>
+                   {song.estado==='publicada'?'✓ Publicada':song.estado==='pendiente'?'◷ Pendiente de aprobación':'Desactivada'}
+                 </Text>
+               </View>
              </View>
-           </View>
+             <Icon name="edit" size={18} color="#6FB0A5"/>
+           </Hoverable>
            <IconButton name="qr" size={40} iconSize={19} active={qrSong?._id===song._id} label={`Ver código QR de ${song.nombre}`}
              onPress={()=>{setQrSong(qrSong?._id===song._id?null:song);setQrFailed(false);}}/>
-           <Icon name="edit" size={18} color="#6FB0A5"/>
-         </Hoverable>)}
+         </View>)}
          {!loading&&!shown.length&&<EmptyPanel title="No hay canciones en esta sección" description="Sube tu primera canción o cambia el filtro para consultar tu catálogo."/>}
        </Section>
      </View>
@@ -200,6 +203,7 @@ const styles=StyleSheet.create({
  columns:{gap:23},columnsDesktop:{flexDirection:'row',alignItems:'flex-start'},catalog:{minWidth:0},editor:{minWidth:0},
  filters:{flexDirection:'row',flexWrap:'wrap',gap:5,marginBottom:17},
  songCard:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:'rgba(42,242,208,.14)',backgroundColor:'rgba(29,33,38,.8)',padding:12,borderRadius:18,marginBottom:10},
+ songMain:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:12,paddingVertical:2,borderRadius:12},
  songTitle:{color:c.ink,fontWeight:'900',fontSize:14},songMeta:{color:ink.muted,fontSize:12,marginTop:5},
  status:{alignSelf:'flex-start',borderRadius:12,paddingVertical:4,paddingHorizontal:9,marginTop:7},
  statusText:{fontSize:12,fontWeight:'850'},editArrow:{fontSize:24,color:c.aqua},
