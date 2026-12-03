@@ -1,5 +1,23 @@
 # MusicAlg | Portadas y códigos QR (pruebas + Alwaysdata)
 
+## Solución rápida: QR abre "Ruta inexistente" en puerto 4000
+
+Si el celular muestra algo como `http://192.168.1.19:4000/referencia/...` con el mensaje `{"error":"Ruta inexistente."}`, el QR fue generado con la **URL del backend**. La interfaz de Expo corre en **8081**.
+
+En `backend/.env`:
+```dotenv
+PORT=4000
+PUBLIC_APP_URL=http://192.168.1.19:8081
+CORS_ORIGINS=http://localhost:8081,http://192.168.1.19:8081
+```
+En `mobile/.env`:
+```dotenv
+EXPO_PUBLIC_API_URL=http://192.168.1.19:4000/api
+```
+Sustituye la IP por la IPv4 actual de tu PC si cambia. Arranca Expo Web en el puerto 8081, abre `http://192.168.1.19:8081` desde el celular conectado a la misma Wi-Fi, reinicia backend para cargar las variables y **vuelve a abrir/generar el QR**. Las capturas de códigos anteriores conservan la dirección equivocada.
+
+El backend ahora rechaza `PUBLIC_APP_URL` que apunte a su propio puerto, en lugar de generar un QR roto. Las fichas `/referencia/...` son **informativas** y pueden reproducir audio demo local solo si el usuario conectó archivos en su laptop; las canciones **publicadas por usuarios** tienen QR que lleva a `/song/ID` con reproductor autenticado.
+
 ## 1. Portadas de canciones
 
 - El usuario puede elegir una portada **opcional** JPG, PNG o WEBP, máximo 4 MB, y previsualizarla.
