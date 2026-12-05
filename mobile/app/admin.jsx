@@ -156,14 +156,6 @@ export default function Admin(){
   function navigate(next){setView(next);setError('');setNotice('');setFilter('');setEditGenre(null);setEditEmployee(null);setEditArtist(null);setEditAlbum(null);setEditSong(null);}
   const items=Array.isArray(data)?data.filter(row=>JSON.stringify(row).toLocaleLowerCase('es').includes(filter.toLocaleLowerCase('es'))):[];
   async function logout(){await signOut();router.replace('/login');}
-  async function loadStarterReferences(){
-    if(user?.rol!=='superadmin')return setError('Esta acción requiere ser superadministrador.');
-    await run(
-      ()=>request('/admin/references/seed',{token,method:'POST'}),
-      'Catálogo actualizado: 25 canciones informativas, 22 lanzamientos y 10 perfiles de artistas.',
-      '¿Registrar o completar los 22 álbumes, EPs y sencillos, 25 fichas y 10 artistas? No se copiarán audios comerciales ni se duplicarán registros.'
-    );
-  }
   function editArtistRecord(artist){
     setEditArtist({...artist,estilosTexto:(artist.estilos||[]).join(', ')});
     setEditAlbum(null);setEditSong(null);setError('');setNotice('');
@@ -280,13 +272,6 @@ export default function Admin(){
           <Text style={styles.metricLabel}>{m.label}</Text>
         </Box>)}
       </View>
-      <Box style={styles.referenceSummary}>
-        <View style={styles.referenceText}>
-          <Text style={styles.sectionTitle}>♫  Referencias de electrónica: {fmt(data.referencias)}</Text>
-          <Text style={styles.description}>Fichas de temas famosos para consulta. No cuentan como canciones publicadas porque aún no tienen audio autorizado.</Text>
-        </View>
-        <Press compact secondary onPress={()=>navigate('canciones')}>Ver en Canciones</Press>
-      </Box>
       <View style={[styles.columns,desktop&&{flexDirection:'row'}]}>
         <Box style={styles.column}>
           <Text style={styles.sectionTitle}>Actividad musical</Text>
@@ -301,29 +286,25 @@ export default function Admin(){
         </Box>
         <Box style={styles.column}>
           <Text style={styles.sectionTitle}>Catálogo por género</Text>
-          <Text style={styles.description}>Canciones con audio autorizado + fichas informativas sin audio.</Text>
+          <Text style={styles.description}>Canciones publicadas con audio autorizado.</Text>
           {(data.porGenero||[]).slice(0,8).map(g=><View key={g.id} style={styles.genreStat}>
             <View style={{flex:1,minWidth:0}}>
               <Text style={styles.itemTitle}>{g.nombre}</Text>
-              <Text style={styles.genreBreakdown}>{fmt(g.canciones)} con audio · {fmt(g.referencias)} fichas informativas</Text>
+              <Text style={styles.genreBreakdown}>{fmt(g.canciones)} canciones publicadas</Text>
             </View>
-            <Text style={styles.highlight}>{fmt((Number(g.canciones)||0)+(Number(g.referencias)||0))}</Text>
+            <Text style={styles.highlight}>{fmt(Number(g.canciones)||0)}</Text>
           </View>)}
           {!data.porGenero?.length&&<NoData>No hay géneros registrados.</NoData>}
         </Box>
       </View>
       <Box>
         <Text style={styles.sectionTitle}>Novedades del catálogo</Text>
-        <Text style={styles.description}>Las grabaciones publicadas y las fichas musicales son tipos de contenido diferentes.</Text>
+        <Text style={styles.description}>Canciones enviadas por usuarios y su estado de publicación.</Text>
         {!!data.recientes?.length&&<Text style={styles.catalogSubheading}>Canciones registradas</Text>}
         {(data.recientes||[]).map(s=><Item key={s.id} title={s.nombre} description={`${s.artista} · ${date(s.fecha)}`}>
           <Status value={s.estado}/>
         </Item>)}
-        {!!data.referenciasRecientes?.length&&<Text style={[styles.catalogSubheading,{marginTop:16}]}>Fichas informativas recientes</Text>}
-        {(data.referenciasRecientes||[]).map(s=><Item key={s.id} icon="♬" title={s.nombre} description={`${s.artista} · ${s.genero||'Electrónica'}`}>
-          <Status value="sin audio"/>
-        </Item>)}
-        {!data.recientes?.length&&!data.referenciasRecientes?.length&&<NoData>Los registros del catálogo aparecerán aquí.</NoData>}
+        {!data.recientes?.length&&<NoData>Los registros del catálogo aparecerán aquí.</NoData>}
       </Box>
       <Box>
         <Text style={styles.sectionTitle}>Actividad administrativa</Text>
@@ -385,10 +366,9 @@ export default function Admin(){
     </>;
     if(view==='albumes')return <Box>
       <Text style={styles.sectionTitle}>Álbumes, EPs y sencillos ({items.length})</Text>
-      <Text style={styles.description}>Crea, edita y elimina lanzamientos. Eliminar un álbum lo desactiva (se conservan sus canciones) y puedes restaurarlo cuando quieras. Las portadas conceptuales de electrónica no son las carátulas oficiales.</Text>
+      <Text style={styles.description}>Crea y edita lanzamientos de tu catálogo autorizado. Eliminar un álbum lo desactiva y puedes restaurarlo.</Text>
       <View style={styles.referenceActions}>
         {can('albums:manage')&&!editAlbum&&<Press compact onPress={newAlbumRecord}>＋ Nuevo álbum</Press>}
-        {user.rol==='superadmin'&&<Press compact secondary disabled={busy} onPress={loadStarterReferences}>＋ Completar 22 lanzamientos y perfiles</Press>}
       </View>
       {can('albums:manage')&&editAlbum&&<View style={styles.editorForm}>
         <Text style={styles.sectionTitle}>{editAlbum._id?'Editar lanzamiento':'Nuevo lanzamiento'}</Text>
@@ -443,7 +423,6 @@ export default function Admin(){
       const textFilter=filter.trim().toLocaleLowerCase('es');
       const includesSearch=record=>JSON.stringify(record).toLocaleLowerCase('es').includes(textFilter);
       const catalogSongs=(data.songs||[]).filter(includesSearch);
-      const references=(data.references||[]).filter(includesSearch);
       return <>
         {can('songs:edit')&&editSong&&<Box>
           <Text style={styles.sectionTitle}>Editar «{editSong.nombre}»</Text>
@@ -471,12 +450,8 @@ export default function Admin(){
           </View>
         </Box>}
         <Box>
-          <Text style={styles.sectionTitle}>Catálogo de canciones y fichas</Text>
-          <Text style={styles.description}>Aquí aparece toda la música catalogada. Las canciones de usuarios se publican cuando apruebas su solicitud; puedes editarlas o desactivarlas (y restaurarlas). Las fichas informativas no contienen audio.</Text>
-          {user.rol==='superadmin'&&<View style={styles.referenceActions}>
-            <Press compact disabled={busy} onPress={loadStarterReferences}>＋ Completar catálogo musical</Press>
-            <Text style={styles.muted}>Esta carga no duplica registros y no incorpora audio ni portadas ajenas.</Text>
-          </View>}
+          <Text style={styles.sectionTitle}>Catálogo de canciones</Text>
+          <Text style={styles.description}>Aquí aparecen las canciones subidas manualmente. Aprueba las solicitudes para publicarlas y generar su QR; también puedes editar, desactivar o restaurar canciones.</Text>
           <Text style={styles.catalogSubheading}>♫  Grabaciones registradas ({catalogSongs.length})</Text>
           {catalogSongs.map(song=><Item key={song._id} title={song.nombre} description={`${song.artistaNombre||'—'} · ${song.generoId?.nombre||'Sin género'} · QR ${song.qrCodigo||'—'}`}>
             <View style={styles.actions}><Status value={song.estado}/>
@@ -491,15 +466,6 @@ export default function Admin(){
             </View>
           </Item>)}
           {!catalogSongs.length&&<Text style={styles.muted}>No hay grabaciones registradas en esta búsqueda.</Text>}
-          <Text style={[styles.catalogSubheading,{marginTop:24}]}>♬  Fichas informativas ({references.length})</Text>
-          {references.map(r=><Item key={r._id||r.clave} icon="♬" title={r.nombre}
-            description={`${r.artistaNombre} · ${r.genero||'Electrónica'}`}>
-            <View style={styles.actions}>
-              <Status value="sin audio"/>
-              <Text style={styles.muted}>QR: {r.qrCodigo||'Pendiente'}</Text>
-            </View>
-          </Item>)}
-          {!references.length&&<Text style={styles.muted}>No hay fichas informativas en esta búsqueda.</Text>}
         </Box>
       </>;
     }
