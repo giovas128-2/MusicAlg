@@ -10,8 +10,6 @@ import {useShell} from '../../src/shell-context';
 import {MusicScreen} from '../../src/ui';
 import {Cover,Section,SongLine,GenreTile,AlbumTile,PlaylistTile,ArtistCard,EmptyPanel,ErrorText,HorizontalRail,Grid,Hoverable,GradientButton,IconButton,PlayFab,Pill,ink,duration} from '../../src/design';
 import {colors as c,gradients} from '../../src/theme';
-import {useLocalAudio} from '../../src/local-audio';
-import ReferencePlay from '../../src/reference-play';
 import Icon from '../../src/icons';
 
 import SoundArt from '../../src/sound-art';
@@ -47,28 +45,13 @@ function Quick({icon,title,subtitle,onPress,tint,cover,index}){
     <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={styles.quickTitle}>{title}</Text>{!!subtitle&&<Text numberOfLines={1} style={styles.quickSub}>{subtitle}</Text>}</View>
   </Hoverable>;
 }
-function LocalRow({item,index}){
-  const local=useLocalAudio();
-  return <View style={styles.localSong}>
-    <TouchableOpacity accessibilityRole="button" style={styles.localInfo}
-      onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}>
-      <Cover uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl} size={51} index={index}/>
-      <View style={{flex:1,minWidth:0}}>
-        <Text style={styles.localTitle} numberOfLines={1}>{item.nombre}</Text>
-        <Text style={styles.localArtist} numberOfLines={1}>{item.artistaNombre}</Text>
-      </View>
-    </TouchableOpacity>
-    <ReferencePlay track={item} queue={local.catalog} compact/>
-  </View>;
-}
-
 export default function Home(){
   const {token,user}=useSession();
   const {width}=useWindowDimensions();
   const {desktop}=useShell();
   const wide=width>=1200;
   const [spotlight,setSpotlight]=useState(0),[feed,setFeed]=useState('Todo');
-  const {playSong}=useMusicPlayer(),local=useLocalAudio();
+  const {playSong}=useMusicPlayer();
   const {toggleFavorite,favorites,openPicker,playlists:libPlaylists}=useLibrary();
   const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]),[recent,setRecent]=useState([]),[albums,setAlbums]=useState([]),[artists,setArtists]=useState([]);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
@@ -97,7 +80,6 @@ export default function Home(){
   const trending=[...songs].sort((a,b)=>(b.reproducciones||0)-(a.reproducciones||0)).slice(0,6);
   const play=async(song,list)=>{try{await playSong(song,list||songs);}catch(e){setError(e.message);}};
   const name=user?.nombre?.trim()?.split(' ')[0]||'melómano';
-  const localTracks=local.catalog.filter(item=>local.hasFile(item.clave));
   const liked=top&&favorites.has(String(top._id));
   return <MusicScreen innerMaxWidth={1240}>
     {!desktop&&<View style={styles.topBar}>
@@ -142,19 +124,12 @@ export default function Home(){
     <View style={styles.quickGrid}>
       <Quick title="Tus favoritos" subtitle={`${favorites.size} canciones que te encantan`} icon="heart" tint={['#8161B5','#43315E']} onPress={()=>router.push('/favorites')}/>
       <Quick title="Hecho por ti" subtitle="Tus canciones y publicaciones" icon="upload" tint={['#B66F55','#664134']} onPress={()=>router.push('/my-music')}/>
-      <Quick title="Modo electrónica" subtitle="Explora otro ritmo" icon="wave" tint={['#357B8B','#24414F']} onPress={()=>router.push('/electronica')}/>
+      <Quick title="Descubrir canciones" subtitle="Explora música publicada" icon="compass" tint={['#357B8B','#24414F']} onPress={()=>router.push('/(tabs)/search')}/>
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginBottom:24}} contentContainerStyle={{padding:3}}>
       {['Todo','Canciones','Álbumes','Artistas'].map(item=><Pill key={item} label={item} active={feed===item} onPress={()=>setFeed(item)}/>)}
     </ScrollView>
 
-    {!!local.count&&<Section title="Escucha tu electrónica" subtitle={`${local.count} MP3 seleccionados de tu laptop · Reproduce y sigue navegando`}
-      onMore={()=>router.push('/(tabs)/search')}>
-      <View style={wide&&styles.twoCol}>
-        <View style={{flex:1,minWidth:0}}>{localTracks.slice(0,wide?3:6).map((item,i)=><LocalRow key={item.clave} item={item} index={i}/>)}</View>
-        {wide&&<View style={{flex:1,minWidth:0}}>{localTracks.slice(3,6).map((item,i)=><LocalRow key={item.clave} item={item} index={i+3}/>)}</View>}
-      </View>
-    </Section>}
     <ErrorText message={error}/>
     {loading&&<ActivityIndicator style={{marginVertical:22}} color={c.aqua}/>}
 
