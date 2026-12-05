@@ -726,5 +726,7 @@ app.use((err,_req,res,_next)=>{
   res.status(err.status||500).json({error:err.status?err.message:'Error interno del servidor.'});
 });
 const port=Number(process.env.PORT||4000);
+// Alwaysdata entrega IP IPv6 y PORT a sus sitios Node.js; no forzar 0.0.0.0.
+const host=process.env.IP||process.env.HOST||'::';
 await mongoose.connect(process.env.MONGODB_URI);
-app.listen(port,'0.0.0.0',()=>console.log(`MusicAlg API escuchando en puerto ${port}`));
+app.listen(port,host,()=>console.log(`MusicAlg API escuchando en ${host}:${port}`));
