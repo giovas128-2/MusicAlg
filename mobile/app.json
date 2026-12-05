@@ -18,7 +18,8 @@
       "expo-secure-store"
     ],
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "baseUrl": "/musicalg"
     }
   }
 }
