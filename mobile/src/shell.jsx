@@ -139,7 +139,6 @@ function Sidebar({path}){
       <Text style={styles.caption}>EXPLORAR</Text>
       <NavItem icon="home" label="Inicio" selected={is('/','/(tabs)')} onPress={()=>router.navigate('/(tabs)')}/>
       <NavItem icon="compass" label="Descubrir" selected={is('/search')} onPress={()=>router.navigate('/(tabs)/search')}/>
-      <NavItem icon="wave" label="Electrónica" selected={here('/electronica')||here('/referencia')} onPress={()=>router.navigate('/electronica')}/>
       <View style={styles.divider}/>
       <Text style={styles.caption}>TU MÚSICA</Text>
       <NavItem icon="library" label="Mi biblioteca" selected={is('/library')} onPress={()=>router.navigate('/(tabs)/library')}/>
