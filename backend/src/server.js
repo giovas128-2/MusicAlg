@@ -13,7 +13,6 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import QRCode from 'qrcode';
-import {seedElectronicReferences} from './electronic-reference-seed.js';
 import { z } from 'zod';
 import { Usuario, Empleado, Genero, Artista, ArtistaSeguido, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
 import { subirAudio, crearEnlaceTemporal, subirPortada, obtenerPortada } from './storage.js';
@@ -488,12 +487,8 @@ app.get('/api/admin/references',auth,can('stats:view'),asyncRoute(async(_req,res
     .sort({artistaNombre:1,nombre:1}).limit(100).lean();
   res.set('Cache-Control','no-store').json(entries);
 }));
-app.post('/api/admin/references/seed',auth,asyncRoute(async(req,res)=>{
-  if(req.user.rol!=='superadmin')fail('Solo el superadministrador puede cargar el catálogo inicial.',403);
-  const result=await seedElectronicReferences();
-  await audit(req.user,'cargar_referencias','referenciasMusicales');
-  res.set('Cache-Control','no-store').json({ok:true,...result});
-}));
+// Se deshabilita la recarga de las 25 fichas de demostración.
+app.post('/api/admin/references/seed',auth,(_req,res)=>res.status(410).json({error:'La carga de referencias de demostración está deshabilitada.'}));
 // Métricas calculadas exclusivamente con registros reales de MongoDB.
 // Los agregados agrupan por mes UTC para que cada intervalo tenga un identificador estable.
 app.get('/api/admin/stats',auth,can('stats:view'),asyncRoute(async(_req,res)=>{
@@ -549,14 +544,10 @@ app.get('/api/admin/songs',auth,canAny('songs:delete','songs:edit','songs:review
   const songs=await Cancion.find(where).select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre');
   res.json(songs.map(presentSong));
 }));
-// Catálogo unificado solo para la VISTA administrativa; los registros de referencia
-// no adquieren audio, estado de publicación ni permisos para reproducirse.
+// Catálogo administrativo: solo grabaciones enviadas por usuarios.
 app.get('/api/admin/catalog',auth,canAny('songs:delete','songs:edit','songs:review'),asyncRoute(async(_req,res)=>{
-  const [songs,references]=await Promise.all([
-    Cancion.find().select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre'),
-    ReferenciaMusical.find().select('clave nombre artistaNombre genero album estadoAudio estadoPortada qrCodigo').sort({artistaNombre:1,nombre:1}).limit(100).lean()
-  ]);
-  res.set('Cache-Control','no-store').json({songs:songs.map(presentSong),references});
+  const songs=await Cancion.find().select('-audioKey').sort({createdAt:-1}).limit(100).populate('generoId','nombre');
+  res.set('Cache-Control','no-store').json({songs:songs.map(presentSong),references:[]});
 }));
 app.post('/api/admin/genres',auth,can('genres:manage'),asyncRoute(async(req,res)=>{
   const {nombre}=schemaCheck(z.object({nombre:z.string().trim().min(2).max(80)}),req.body);
