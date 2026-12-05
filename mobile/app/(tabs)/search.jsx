@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions,Platform} from 'react-native';
+import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,StyleSheet,useWindowDimensions} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useSession} from '../../src/session';
 import {request} from '../../src/api';
@@ -8,9 +8,6 @@ import {PageTitle,Section,SongLine,GenreTile,AlbumTile,Cover,ArtistLogo,EmptyPan
 import {useShell} from '../../src/shell-context';
 import Icon from '../../src/icons';
 import {colors as c} from '../../src/theme';
-import {useLocalAudio} from '../../src/local-audio';
-import LocalAudioSetup from '../../src/local-audio-setup';
-import ReferencePlay from '../../src/reference-play';
 
 const tabs=['Todo','Canciones','Artistas','Álbumes'];
 export default function Search(){
@@ -24,7 +21,7 @@ export default function Search(){
   const [tab,setTab]=useState('Todo');
   const [genres,setGenres]=useState([]);
   const [selected,setSelected]=useState(typeof genre==='string'?genre:'');
-  const [artists,setArtists]=useState([]),[albums,setAlbums]=useState([]),[songs,setSongs]=useState([]),[references,setReferences]=useState([]);
+  const [artists,setArtists]=useState([]),[albums,setAlbums]=useState([]),[songs,setSongs]=useState([]);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
 
   useEffect(()=>{if(typeof genre==='string')setSelected(genre);},[genre]);
@@ -47,35 +44,24 @@ export default function Search(){
     const timer=setTimeout(()=>{
       setLoading(true);setError('');
       const params=`?limit=50&q=${encodeURIComponent(query.trim())}${selected?`&generoId=${encodeURIComponent(selected)}`:''}`;
-      Promise.allSettled([
-        request('/songs'+params,{token}),
-        request('/referencias/electronica')
-      ]).then(results=>{
-        if(!active)return;
-        if(results[0].status==='fulfilled')setSongs(results[0].value.songs||[]);
-        else {setSongs([]);setError(results[0].reason?.message||'No se pudieron cargar las canciones.');}
-        if(results[1].status==='fulfilled')setReferences(results[1].value||[]);
-        else {setReferences([]);setError(results[1].reason?.message||'No se pudieron cargar las fichas musicales.');}
-      }).finally(()=>{if(active)setLoading(false)});
+      request('/songs'+params,{token})
+        .then(result=>{if(active)setSongs(result.songs||[]);})
+        .catch(error=>{if(active){setSongs([]);setError(error.message||'No se pudieron cargar las canciones.');}})
+        .finally(()=>{if(active)setLoading(false)});
     },250);
     return()=>{active=false;clearTimeout(timer);};
   },[query,selected,token]);
 
   const term=query.trim().toLocaleLowerCase('es');
   const normalize=text=>String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
-  const selectedGenre=genres.find(g=>String(g._id)===String(selected))?.nombre||'';
-  const showElectronicReferences=!selected||normalize(selectedGenre)==='electronica';
-  const visibleReferences=showElectronicReferences?references.filter(ref=>
-    !term||[ref.nombre,ref.artistaNombre,ref.album].some(value=>normalize(value).includes(normalize(term)))
-  ):[];
   const foundArtists=useMemo(()=>artists.filter(a=>
     (!selected||a.generos?.some(g=>String(g)===String(selected))) &&
     (!term||normalize(a.nombreArtistico).includes(normalize(term)))
   ),[artists,term,selected]);
   const foundAlbums=useMemo(()=>albums.filter(a=>
-    (!selected||showElectronicReferences&&a.origen==='referencia') &&
+    (!selected&&a.origen!=='referencia') &&
     (!term||[a.nombre,a.artistaId?.nombreArtistico].some(v=>normalize(v).includes(normalize(term))))
-  ),[albums,term,selected,showElectronicReferences]);
+  ),[albums,term,selected]);
   const showSongs=tab==='Todo'||tab==='Canciones',showArtists=tab==='Todo'||tab==='Artistas',showAlbums=tab==='Todo'||tab==='Álbumes';
   return <MusicScreen innerMaxWidth={1180}>
     <PageTitle eyebrow="ENCUENTRA TU SONIDO" title={term?`Resultados para «${query.trim()}»`:'Explorar música'} subtitle={desktop?'Escribe en la barra superior para buscar canciones, artistas, álbumes y géneros.':'Busca canciones, artistas, álbumes y géneros de MusicAlg.'}/>
@@ -85,7 +71,6 @@ export default function Search(){
         placeholderTextColor={c.muted} style={styles.searchInput}/>
       {!!query&&<TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={()=>setQuery('')} style={styles.clear}><Icon name="close" size={18}/></TouchableOpacity>}
     </View>}
-    {Platform.OS==='web'&&<LocalAudioSetup compact/>}
     <View style={styles.filters}>{tabs.map(t=><Pill key={t} label={t} active={tab===t} onPress={()=>setTab(t)}/>)}</View>
     <ErrorText message={error}/>
     {!term&&<Section title="Explorar por género" subtitle="Filtra el catálogo por el estilo que más te gusta.">
@@ -97,7 +82,7 @@ export default function Search(){
     </TouchableOpacity>}
     {loading&&<ActivityIndicator color={c.aqua} style={{marginVertical:22}}/>}
     {showSongs&&<Section title={term||selected?'Resultados en canciones':'Canciones disponibles'}
-      subtitle={!loading?`${songs.length} con audio publicado · ${visibleReferences.length} fichas · ${localAudio.count} MP3 locales conectados`:undefined}>
+      subtitle={!loading?`${songs.length} canciones publicadas`:undefined}>
       {!!songs.length&&<View style={{marginBottom:15}}>
         <Text style={styles.catalogHeading}>Canciones para escuchar</Text>
         <View style={wide?styles.columns:undefined}>
@@ -107,29 +92,10 @@ export default function Search(){
             <SongLine song={song} key={song._id} index={i+10} queue={songs} onError={setError}/>)}</View>}
         </View>
       </View>}
-      {!!visibleReferences.length&&<View style={styles.references}>
-        <Text style={styles.catalogHeading}>Electrónica · fichas de canciones famosas</Text>
-        <Text style={styles.referencesInfo}>Puedes escuchar estas canciones con los MP3 de tu laptop. Las grabaciones no se publican ni se envían al servidor.</Text>
-        {visibleReferences.map((item,i)=><View key={item.clave} style={styles.referenceEntry}>
-        <TouchableOpacity accessibilityRole="button"
-          accessibilityLabel={`Ver ficha de ${item.nombre}`}
-          onPress={()=>router.push({pathname:'/referencia/[clave]',params:{clave:item.clave}})}
-          style={styles.referenceRow}>
-          <Cover size={55} index={i} uri={item.albumId?.portadaUrl||item.artistaId?.fotoUrl}/>
-          <View style={styles.referenceBody}>
-            <Text style={styles.referenceTitle} numberOfLines={1}>{item.nombre}</Text>
-            <Text style={styles.referenceArtist} numberOfLines={1}>{item.artistaNombre} · {item.albumId?.nombre||'Electrónica'}</Text>
-            <Text style={styles.referenceBadge}>{localAudio.hasFile(item.clave)?'♫  Audio local listo':'Ficha informativa · Conecta tu carpeta'}</Text>
-          </View>
-          <Icon name="right" size={20} color={c.aqua}/>
-        </TouchableOpacity>
-        <ReferencePlay track={item} queue={visibleReferences} compact/>
-        </View>)}
-      </View>}
-      {!loading&&!songs.length&&!visibleReferences.length&&<EmptyPanel icon="⌕"
-        title="No encontramos canciones" description="Prueba otro nombre o género. Las fichas sin audio aparecerán dentro de Electrónica."/>}
+      {!loading&&!songs.length&&<EmptyPanel icon="⌕"
+        title="No encontramos canciones" description="Prueba otro nombre o género. Las canciones estarán disponibles cuando el administrador las apruebe."/>}
     </Section>}
-    {showArtists&&(!selected||showElectronicReferences)&&<Section title={term?'Artistas encontrados':'Artistas de MusicAlg'}>
+    {showArtists&&!selected&&<Section title={term?'Artistas encontrados':'Artistas de MusicAlg'}>
       {foundArtists.length?<View style={styles.artistGrid}>{foundArtists.map((a,i)=><Hoverable key={a._id}
         style={styles.artist} accessibilityLabel={'Abrir perfil de '+a.nombreArtistico}
         hoverStyle={{backgroundColor:'rgba(42,242,208,.08)',transform:[{translateY:-4}]}}
@@ -144,7 +110,7 @@ export default function Search(){
         <Text style={styles.artistLabel}>Ver perfil ›</Text>
       </Hoverable>)}</View>:<EmptyPanel icon="♙" title="Aún no hay perfiles de artistas" description="Cuando se publiquen perfiles, podrás descubrir aquí sus canciones y álbumes."/>}
     </Section>}
-    {showAlbums&&(!selected||showElectronicReferences)&&<Section title={term?'Álbumes encontrados':'Explorar álbumes y sencillos'}>
+    {showAlbums&&!selected&&<Section title={term?'Álbumes encontrados':'Explorar álbumes y sencillos'}>
       {foundAlbums.length?<Grid>{foundAlbums.map((album,i)=><AlbumTile key={album._id} album={album} index={i}
         onPress={()=>router.push({pathname:'/album/[id]',params:{id:album._id}})}/>)}</Grid>:
         <EmptyPanel icon="▣" title="Todavía no hay álbumes" description="Los álbumes que se publiquen en MusicAlg aparecerán aquí."/>}
