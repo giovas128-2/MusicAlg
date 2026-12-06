@@ -36,6 +36,10 @@ export function Hoverable({children,style,hoverStyle,pressedStyle,onPress,onFocu
   </Pressable>;
 }
 
+export function mediaUrl(uri){
+  return typeof uri==='string'&&uri.startsWith('/api/')?`${API_URL.replace(/\/api\/?$/,'')}${uri}`:uri;
+}
+
 export function Cover({uri,size=84,shape='square',index=0,style}){
   const [failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[uri]);
@@ -43,7 +47,7 @@ export function Cover({uri,size=84,shape='square',index=0,style}){
   const [from,to]=coverPairs[Math.abs(index)%coverPairs.length];
   const glyph=typeof size==='number'?Math.max(18,size*.28):38;
   // Las portadas de usuarios usan rutas relativas: cambian de servidor sin romper las canciones guardadas.
-  const imageUri=typeof uri==='string'&&uri.startsWith('/api/')?`${API_URL.replace(/\/api\/?$/,'')}${uri}`:uri;
+  const imageUri=mediaUrl(uri);
   return <View style={[{width:size,height:size,borderRadius:round,overflow:'hidden',backgroundColor:from,alignItems:'center',justifyContent:'center'},style]}>
     <LinearGradient colors={[from,to]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFillObject}/>
     <View pointerEvents="none" style={{position:'absolute',width:'85%',height:'85%',borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,.16)',transform:[{translateX:28},{translateY:20}]}}/>
@@ -55,7 +59,7 @@ export function Cover({uri,size=84,shape='square',index=0,style}){
 // Cuadro identificador de artista. Mantiene las proporciones de logos horizontales o verticales.
 export function ArtistLogo({uri,size=86,style}){
   return <View style={[{width:size,height:size,backgroundColor:'#061416',borderRadius:14,borderWidth:1,borderColor:'#2C6D61',padding:6,overflow:'hidden',alignItems:'center',justifyContent:'center'},style]}>
-    {uri?<Image source={{uri}} resizeMode="contain" style={{width:'100%',height:'100%'}}/>:<Icon name="music" size={size*.4} color={c.aqua}/>}
+    {uri?<Image source={{uri:mediaUrl(uri)}} resizeMode="contain" style={{width:'100%',height:'100%'}}/>:<Icon name="music" size={size*.4} color={c.aqua}/>}
   </View>;
 }
 
