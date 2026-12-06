@@ -33,7 +33,7 @@ export const Genero = model('Genero', generoSchema, 'generos');
 const artistaSchema = new Schema({
   nombreArtistico: { type: String, required: true, trim: true },
   slug: { type:String, trim:true, unique:true, sparse:true },
-  descripcion: String, fotoUrl: String,
+  descripcion: String, fotoUrl: String, fotoKey: {type:String,select:false},
   pais:String, estilos:[String],
   usuarioId: { ...id, ref: 'Usuario' },
   generos: [{ ...id, ref: 'Genero' }],
