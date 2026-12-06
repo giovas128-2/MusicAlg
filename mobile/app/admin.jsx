@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import * as DocumentPicker from 'expo-document-picker';
 import {View,Text,TextInput,TouchableOpacity,ScrollView,ActivityIndicator,StyleSheet,Platform,Linking,useWindowDimensions,Alert} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
 import {Redirect,router} from 'expo-router';
@@ -174,6 +175,38 @@ export default function Admin(){
     }),creating?'Artista creado correctamente.':'Perfil de artista guardado correctamente.');
     if(ok)setEditArtist(null);
   }
+  async function uploadArtistPhoto(artist){
+    if(busy||!can('artists:manage')||!artist?._id)return;
+    setError('');setNotice('');
+    try{
+      const picked=await DocumentPicker.getDocumentAsync({
+        type:['image/jpeg','image/png','image/webp'],
+        copyToCacheDirectory:true
+      });
+      const file=picked.assets?.[0];
+      if(picked.canceled||!file)return;
+      if(file.size>500*1024)throw new Error('La foto es demasiado grande. Comprímela a máximo 500 KB.');
+      if(file.mimeType&&!['image/jpeg','image/png','image/webp'].includes(file.mimeType))
+        throw new Error('La foto debe ser JPG, PNG o WEBP.');
+      const body=new FormData();
+      const filename=file.name||'foto-artista.jpg';
+      const mime=file.mimeType||(/\.png$/i.test(filename)?'image/png':/\.webp$/i.test(filename)?'image/webp':'image/jpeg');
+      if(Platform.OS==='web'&&file.file){
+        body.append('photo',file.file,filename);
+      }else{
+        body.append('photo',{uri:file.uri,name:filename,type:mime});
+      }
+      setBusy(true);
+      const response=await fetch(`${API_URL}/admin/artists/${encodeURIComponent(artist._id)}/photo`,{
+        method:'POST',headers:{Authorization:`Bearer ${token}`},body
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'No se pudo guardar la foto.');
+      setNotice('Foto actualizada para '+artist.nombreArtistico+'.');
+      setRefresh(n=>n+1);
+    }catch(e){setError(e.message||'No se pudo subir la fotografía.');}
+    finally{setBusy(false);}
+  }
   function newArtistRecord(){setEditArtist({nombreArtistico:'',pais:'',estilosTexto:'',descripcion:''});setEditAlbum(null);setEditSong(null);setError('');setNotice('');}
   function newAlbumRecord(){setEditAlbum({nombre:'',anioTexto:String(new Date().getFullYear()),descripcion:'',tipo:'album',artistaSel:''});setEditArtist(null);setEditSong(null);setError('');setNotice('');}
   function editSongRecord(song){
@@ -315,7 +348,7 @@ export default function Admin(){
     if(view==='artistas')return <>
       {can('artists:manage')&&editArtist&&<Box>
         <Text style={styles.sectionTitle}>{editArtist._id?`Editar perfil de ${editArtist.nombreArtistico}`:'Nuevo artista'}</Text>
-        <Text style={styles.description}>{editArtist._id?'Estos cambios se reflejarán en la ficha del artista y en sus canciones.':'Crea el perfil de un artista para poder asignarle álbumes y canciones.'}</Text>
+        <Text style={styles.description}>{editArtist._id?'Estos cambios se reflejarán en la ficha del artista y en sus canciones.':'Crea el perfil y guárdalo. Luego podrás añadir su fotografía con «Subir foto».'}</Text>
         <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
           <View style={styles.column}>
             <Field label="Nombre artístico *" value={editArtist.nombreArtistico||''}
@@ -337,7 +370,7 @@ export default function Admin(){
       </Box>}
       <Box>
         <Text style={styles.sectionTitle}>Perfiles de artistas ({items.length})</Text>
-        <Text style={styles.description}>Consulta fotos y logos, abre los perfiles interactivos y administra a los artistas. Eliminar un artista lo desactiva (se conserva su historial) y puedes restaurarlo cuando quieras.</Text>
+        <Text style={styles.description}>Sube fotos de perfil JPG, PNG o WEBP de hasta 500 KB desde aquí. Utiliza imágenes propias o autorizadas. Al eliminar un artista se conserva su historial.</Text>
         {can('artists:manage')&&!editArtist&&<View style={styles.referenceActions}><Press compact onPress={newArtistRecord}>＋ Nuevo artista</Press></View>}
         {items.map((artist,i)=><View key={artist._id} style={styles.editorListRow}>
           <TouchableOpacity accessibilityRole="button"
@@ -355,6 +388,7 @@ export default function Admin(){
           <View style={styles.actions}>
             <Status value={artist.estado==='suspendido'?'desactivado':'activo'}/>
             <Press compact secondary onPress={()=>router.push({pathname:'/artist/[id]',params:{id:artist._id}})}>Ver perfil</Press>
+            {can('artists:manage')&&<Press compact secondary disabled={busy} onPress={()=>uploadArtistPhoto(artist)}>📷 Subir foto</Press>}
             {can('artists:manage')&&<Press compact onPress={()=>editArtistRecord(artist)}>Editar</Press>}
             {can('artists:manage')&&(artist.estado==='suspendido'
               ?<Press compact secondary disabled={busy} onPress={()=>run(()=>request(`/admin/artists/${artist._id}/restore`,{token,method:'PATCH'}),'Artista restaurado.')}>Restaurar</Press>
