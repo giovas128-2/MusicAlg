@@ -14,7 +14,6 @@ export default function Search(){
   const {genre,q}=useLocalSearchParams();
   const {desktop}=useShell();
   const {token}=useSession();
-  const localAudio=useLocalAudio();
   const {width}=useWindowDimensions();
   const wide=width>=900;
   const [query,setQuery]=useState('');
