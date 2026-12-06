@@ -98,6 +98,30 @@ export default function Home(){
       {desktop&&<View style={styles.editorialTag}><Icon name="wave" size={17} color={c.aqua}/><Text style={styles.editorialText}>A TU RITMO</Text></View>}
     </View>
 
+    {!!libPlaylists.length&&<View style={styles.picks}>
+      <View style={styles.picksHeading}>
+        <View>
+          <Text style={styles.picksTitle}>Tu música, a un toque</Text>
+          <Text style={styles.picksSub}>Retoma tus playlists sin perder el ritmo</Text>
+        </View>
+        <Hoverable onPress={()=>router.push('/(tabs)/library')} hoverStyle={{opacity:.7}} style={styles.picksMore}>
+          <Text style={styles.picksMoreText}>Ver biblioteca</Text><Icon name="right" size={15} color={c.aqua}/>
+        </Hoverable>
+      </View>
+      <View style={styles.picksGrid}>
+        {libPlaylists.slice(0,wide?6:4).map((playlist,i)=><Hoverable key={playlist._id}
+          onPress={()=>router.push({pathname:'/playlist/[id]',params:{id:playlist._id}})}
+          hoverStyle={{backgroundColor:'#3A3F43',borderColor:'rgba(107,245,207,.4)'}} style={styles.pick}>
+          <Cover uri={playlist.portadaUrl} size={65} index={i} style={{borderRadius:11}}/>
+          <View style={{flex:1,minWidth:0}}>
+            <Text numberOfLines={2} style={styles.pickName}>{playlist.nombre}</Text>
+            <Text style={styles.pickSub}>Playlist · Abrir</Text>
+          </View>
+          <View style={styles.pickArrow}><Icon name="play" size={18} color="#052B24"/></View>
+        </Hoverable>)}
+      </View>
+    </View>}
+
     <View style={[styles.hero,wide&&styles.heroWide]}>
       <LinearGradient colors={['#393348','#25453E','#19262B']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
       <View pointerEvents="none" style={styles.heroOrbit}/>
@@ -182,17 +206,28 @@ export default function Home(){
 const styles=StyleSheet.create({
   topBar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:22},
   logo:{fontSize:22,color:c.ink,fontWeight:'900',letterSpacing:-.5},
-  greeting:{fontSize:42,fontWeight:'900',color:c.ink,letterSpacing:-1.2},
-  greetingSub:{color:ink.muted,fontSize:16,marginBottom:8},
+  greeting:{fontSize:42,fontWeight:'900',color:c.ink,letterSpacing:-1.5},
+  greetingSub:{color:ink.muted,fontSize:15,marginBottom:8},
+  picks:{marginBottom:27},
+  picksHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:14},
+  picksTitle:{color:c.ink,fontWeight:'900',fontSize:21,letterSpacing:-.5},
+  picksSub:{color:ink.muted,fontSize:13,marginTop:5},
+  picksMore:{flexDirection:'row',alignItems:'center',gap:6,padding:10},
+  picksMoreText:{color:c.aqua,fontWeight:'900',fontSize:13},
+  picksGrid:{flexDirection:'row',flexWrap:'wrap',gap:11},
+  pick:{flexDirection:'row',alignItems:'center',gap:13,width:'45%',minWidth:230,flexGrow:1,
+    backgroundColor:'#292C31',borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:'rgba(255,255,255,.06)',paddingRight:12,minHeight:74},
+  pickName:{fontWeight:'900',fontSize:14,color:c.ink},pickSub:{fontSize:12,color:'#AEB8B8',marginTop:4},
+  pickArrow:{width:31,height:31,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:c.aqua},
   quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:12,marginBottom:28},
-  quick:{flexGrow:1,flexBasis:'30%',minWidth:250,flexDirection:'row',alignItems:'center',gap:14,height:76,borderRadius:14,backgroundColor:'rgba(255,255,255,.06)',borderWidth:1,borderColor:'rgba(255,255,255,.05)',overflow:'hidden',paddingRight:12},
+  quick:{flexGrow:1,flexBasis:'30%',minWidth:200,flexDirection:'row',alignItems:'center',gap:14,height:76,borderRadius:15,backgroundColor:'#22262A',borderWidth:1,borderColor:'rgba(255,255,255,.08)',overflow:'hidden',paddingRight:12},
   quickIcon:{width:72,height:76,alignItems:'center',justifyContent:'center'},
   quickTitle:{color:c.ink,fontWeight:'900',fontSize:14},quickSub:{color:ink.muted,fontSize:12,marginTop:3},
   welcome:{flexDirection:'row',alignItems:'center',gap:16,marginBottom:26},
   editorialTag:{flexDirection:'row',alignItems:'center',gap:8},editorialText:{fontSize:12,letterSpacing:2,color:c.muted,fontWeight:'700'},
-  hero:{position:'relative',borderRadius:24,overflow:'hidden',padding:26,marginBottom:24,gap:30},
+  hero:{position:'relative',borderRadius:24,overflow:'hidden',padding:26,marginBottom:26,gap:25,borderWidth:1,borderColor:'rgba(255,255,255,.08)'},
   heroWide:{minHeight:332,flexDirection:'row',alignItems:'center',padding:36},
-  heroOrbit:{position:'absolute',width:540,height:540,borderRadius:270,right:-100,top:-160,borderWidth:1,borderColor:'rgba(255,255,255,.12)'},
+  heroOrbit:{position:'absolute',width:540,height:540,borderRadius:270,right:-100,top:-160,borderWidth:1,borderColor:'rgba(255,255,255,.09)'},
   heroContent:{zIndex:1,justifyContent:'center',minWidth:0},
   heroKicker:{fontSize:12,letterSpacing:2,color:'#AAEBD7',fontWeight:'800'},
   heroTitle:{color:c.ink,fontSize:46,fontWeight:'900',letterSpacing:-1.6,marginTop:18,lineHeight:50},
@@ -202,11 +237,8 @@ const styles=StyleSheet.create({
   heroCoverSmall:{alignSelf:'center',marginTop:4,marginBottom:10},
   spotlightControls:{flexDirection:'row',alignItems:'center',gap:8,marginTop:24},
   spotlightCount:{color:'#C4CCD2',fontSize:12,marginRight:8},
-  localSong:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderColor:'rgba(42,242,208,.14)'},
-  localInfo:{flex:1,minWidth:0,flexDirection:'row',gap:12,alignItems:'center'},
-  localTitle:{fontSize:14,fontWeight:'900',color:c.ink},localArtist:{fontSize:12,color:ink.muted,marginTop:5},
   twoCol:{flexDirection:'row',gap:28},
-  railTile:{width:200,padding:11,borderRadius:18,backgroundColor:'rgba(29,33,38,.8)',borderWidth:1,borderColor:'rgba(42,242,208,.09)'},
+  railTile:{width:200,padding:11,borderRadius:17,backgroundColor:'#22262B',borderWidth:1,borderColor:'rgba(255,255,255,.07)'},
   tileFab:{position:'absolute',right:8,bottom:8},
   railTitle:{fontSize:14,fontWeight:'900',color:c.ink,marginTop:11},railMeta:{fontSize:14,color:ink.muted,marginTop:4},
   cardSlot:{width:200},
