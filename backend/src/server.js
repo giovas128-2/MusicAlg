@@ -101,7 +101,7 @@ function asId(value){if(!mongoose.isValidObjectId(value)) fail('ID inválido');r
 function schemaCheck(schema,data){const result=schema.safeParse(data);if(!result.success)fail(result.error.issues.map(x=>x.message).join('; '));return result.data;}
 const registerSchema = z.object({nombre:z.string().trim().min(2).max(100),correo:z.email().transform(x=>x.trim().toLowerCase()),password:z.string().min(10).max(128)});
 const loginSchema = z.object({correo:z.email().transform(x=>x.trim().toLowerCase()),password:z.string().min(1)});
-const songSchema = z.object({nombre:z.string().trim().min(1).max(200),artistaNombre:z.string().trim().min(1).max(100),generoId:z.string().min(1),duracion:z.coerce.number().int().min(1).max(86400),tipo:z.enum(['cancion','instrumental','remix','en_vivo']).default('cancion'),clasificacion:z.enum(['todo_publico','explicita']).default('todo_publico'),licencia:z.string().trim().min(3),derechosConfirmados:z.union([z.literal('true'),z.literal(true)])});
+const songSchema = z.object({nombre:z.string().trim().min(1).max(200),artistaNombre:z.string().trim().min(1).max(100),generoId:z.string().min(1),duracion:z.coerce.number().int().min(1).max(86400),tipo:z.enum(['cancion','instrumental','remix','en_vivo']).default('cancion'),clasificacion:z.enum(['todo_publico','explicita']).default('todo_publico'),licencia:z.string().trim().min(3),artistaId:z.string().optional(),derechosConfirmados:z.union([z.literal('true'),z.literal(true)])});
 const permissions = new Set(['songs:delete','songs:edit','songs:review','artists:manage','albums:manage','genres:manage','employees:manage','users:manage','stats:view']);
 function token(user){return jwt.sign({ sub:String(user._id) },process.env.JWT_SECRET,{expiresIn:'12h'});}
 async function auth(req,res,next){
@@ -586,8 +586,25 @@ app.post('/api/admin/genres',auth,can('genres:manage'),asyncRoute(async(req,res)
   const {nombre}=schemaCheck(z.object({nombre:z.string().trim().min(2).max(80)}),req.body);
   const genero=await Genero.create({nombre});await audit(req.user,'crear','generos',genero._id);res.status(201).json(genero);
 }));
+// Se guarda el ID real y el nombre canónico del artista; no se vincula por texto libre.
+async function artistAssignment(artistId){
+  const artist=await Artista.findOne({_id:asId(artistId),estado:'activo'}).select('_id nombreArtistico').lean();
+  if(!artist)fail('El artista elegido no está disponible.',400);
+  return {artistaId:artist._id,artistaNombre:artist.nombreArtistico};
+}
+async function applyArtistAssignment(data,song){
+  if(Object.hasOwn(data,'artistaId')){
+    if(data.artistaId)Object.assign(data,await artistAssignment(data.artistaId));
+    else data.artistaId=null;
+  }else if(song?.artistaId&&data.artistaNombre&&data.artistaNombre!==song.artistaNombre){
+    // Compatibilidad: un cliente antiguo que cambia el nombre deja de estar vinculado.
+    data.artistaId=null;
+  }
+}
 async function createSong(req,res){
   const fields=schemaCheck(songSchema,req.body);
+  if(fields.artistaId)Object.assign(fields,await artistAssignment(fields.artistaId));
+  else delete fields.artistaId;
   const genero=await Genero.exists({_id:asId(fields.generoId),activo:true});if(!genero)fail('El género no existe.',400);
   const audio=req.files?.audio?.[0],cover=req.files?.cover?.[0];
   if(!audio)fail('Adjunta un archivo de audio.');
@@ -623,6 +640,7 @@ app.post('/api/admin/submissions/:id/approve',auth,can('songs:review'),asyncRout
 const ownSongEditSchema=z.object({
   nombre:z.string().trim().min(1).max(200).optional(),
   artistaNombre:z.string().trim().min(1).max(100).optional(),
+  artistaId:z.string().nullable().optional(),
   generoId:z.string().optional(),
   tipo:z.enum(['cancion','instrumental','remix','en_vivo']).optional(),
   clasificacion:z.enum(['todo_publico','explicita']).optional()
@@ -635,6 +653,7 @@ app.patch('/api/me/songs/:id',auth,onlyListener,asyncRoute(async(req,res)=>{
   if(data.generoId && !(await Genero.exists({_id:asId(data.generoId),activo:true})))fail('Género no disponible.');
   const song=await Cancion.findOne({_id:asId(req.params.id),creadoPor:req.user._id,estado:{$ne:'desactivada'}});
   if(!song)fail('Canción propia no encontrada o desactivada.',404);
+  await applyArtistAssignment(data,song);
   Object.assign(song,data);
   // Una canción publicada modificada requiere revisión de nuevo.
   if(song.estado==='publicada'){
@@ -702,6 +721,7 @@ app.delete('/api/admin/songs/:id',auth,can('songs:delete'),asyncRoute(async(req,
 const adminSongEditSchema=z.object({
   nombre:z.string().trim().min(1).max(200),
   artistaNombre:z.string().trim().min(1).max(100),
+  artistaId:z.string().nullable(),
   generoId:z.string().min(1),
   tipo:z.enum(['cancion','instrumental','remix','en_vivo']),
   clasificacion:z.enum(['todo_publico','explicita'])
@@ -711,6 +731,7 @@ app.patch('/api/admin/songs/:id',auth,can('songs:edit'),asyncRoute(async(req,res
   if(data.generoId&&!(await Genero.exists({_id:asId(data.generoId),activo:true})))fail('Género no disponible.');
   const song=await Cancion.findById(asId(req.params.id));
   if(!song)fail('Canción no encontrada.',404);
+  await applyArtistAssignment(data,song);
   Object.assign(song,data);
   await song.save();
   await audit(req.user,'editar','canciones',song._id);
