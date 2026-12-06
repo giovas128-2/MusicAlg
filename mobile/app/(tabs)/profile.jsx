@@ -5,7 +5,7 @@ import {LinearGradient} from 'expo-linear-gradient';
 import {useSession} from '../../src/session';
 import {useLibrary} from '../../src/library';
 import {MusicScreen} from '../../src/ui';
-import {Section,Hoverable,GradientButton,OutlineButton,Badge,ink} from '../../src/design';
+import {Section,Hoverable,GradientButton,OutlineButton,Badge,Cover,ink} from '../../src/design';
 import Icon from '../../src/icons';
 import {colors as c,gradients} from '../../src/theme';
 
@@ -30,7 +30,7 @@ export default function Profile(){
  const initial=user?.nombre?.trim()?.charAt(0)?.toUpperCase()||'M';
  return <MusicScreen innerMaxWidth={1040}>
    <View style={styles.hero}>
-     <LinearGradient colors={['#0F5A55','#08262A','#101214']} locations={[0,.65,1]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+     <LinearGradient colors={['#165D59','#18333C','#1A1B28']} locations={[0,.65,1]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
      <LinearGradient colors={['rgba(42,242,208,.24)','rgba(42,242,208,0)']} start={{x:0,y:0}} end={{x:.8,y:.8}} style={StyleSheet.absoluteFill}/>
      <View style={[styles.heroRow,desktop&&{flexDirection:'row',alignItems:'center'}]}>
        <LinearGradient colors={gradients.aquaDeep} style={styles.avatar}><Text style={styles.avatarInitial}>{initial}</Text></LinearGradient>
@@ -49,7 +49,21 @@ export default function Profile(){
        <GradientButton icon="upload" onPress={()=>router.push('/my-music')}>Publicar música</GradientButton>
      </View>
    </View>
-   <View style={[desktop&&styles.columns]}>
+   {!!playlists.length&&<Section title="Tus playlists" subtitle="Tu colección, siempre a mano"
+    onMore={()=>router.push('/(tabs)/library')}>
+    <View style={styles.playlistGrid}>
+      {playlists.slice(0,6).map((playlist,i)=><Hoverable key={playlist._id}
+        onPress={()=>router.push({pathname:'/playlist/[id]',params:{id:playlist._id}})}
+        hoverStyle={{backgroundColor:'#343A3E',borderColor:'rgba(107,245,207,.3)'}} style={styles.playlistCard}>
+        <Cover uri={playlist.portadaUrl} size={66} index={i} style={{borderRadius:11}}/>
+        <View style={{flex:1,minWidth:0}}>
+          <Text style={styles.playlistName} numberOfLines={2}>{playlist.nombre}</Text>
+          <Text style={styles.playlistCaption}>Playlist · Ver canciones</Text>
+        </View>
+      </Hoverable>)}
+    </View>
+  </Section>}
+  <View style={[desktop&&styles.columns]}>
      {groups.map(group=><View key={group.title} style={desktop?{flex:1,minWidth:0}:undefined}>
        <Section title={group.title}>
          <View style={styles.group}>{group.rows.map((item,i)=><Hoverable key={item.title} onPress={()=>router.push(item.href)}
@@ -68,18 +82,23 @@ export default function Profile(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
- hero:{borderRadius:28,overflow:'hidden',borderWidth:1,borderColor:'rgba(42,242,208,.2)',padding:30,marginBottom:32},
+ hero:{borderRadius:24,overflow:'hidden',borderWidth:1,borderColor:'rgba(255,255,255,.1)',padding:34,marginBottom:32},
  heroRow:{gap:24},
  avatar:{width:128,height:128,borderRadius:64,alignItems:'center',justifyContent:'center',...(web?{boxShadow:'0 18px 48px rgba(0,0,0,.55)'}:{elevation:10})},
  avatarInitial:{fontSize:58,color:'#00302A',fontWeight:'900'},
  eyebrow:{color:c.aqua,fontSize:12,letterSpacing:2.4,fontWeight:'900'},
- name:{fontSize:42,lineHeight:46,fontWeight:'900',color:c.ink,letterSpacing:-1.4,marginTop:6},
+ name:{fontSize:45,lineHeight:50,fontWeight:'900',color:c.ink,letterSpacing:-1.7,marginTop:8},
  email:{fontSize:14,color:'#A9CBC5',marginTop:8},
  stats:{flexDirection:'row',alignItems:'center',gap:12,marginTop:16,flexWrap:'wrap'},
  stat:{flexDirection:'row',alignItems:'baseline',gap:5},statN:{color:c.ink,fontWeight:'900',fontSize:16},statL:{color:'#A9CBC5',fontSize:14},
  dot:{width:4,height:4,borderRadius:2,backgroundColor:'#4E8279'},
- columns:{flexDirection:'row',alignItems:'flex-start',gap:26},
- group:{borderRadius:20,backgroundColor:'rgba(29,33,38,.8)',borderWidth:1,borderColor:'rgba(42,242,208,.14)',overflow:'hidden'},
+ playlistGrid:{flexDirection:'row',gap:12,flexWrap:'wrap',marginBottom:6},
+  playlistCard:{flexDirection:'row',alignItems:'center',gap:11,width:'45%',minWidth:235,flexGrow:1,
+    padding:9,paddingRight:13,borderRadius:15,backgroundColor:'#25292D',borderWidth:1,borderColor:'rgba(255,255,255,.07)'},
+  playlistName:{color:c.ink,fontSize:14,fontWeight:'900'},
+  playlistCaption:{color:'#A8C2BA',fontSize:12,marginTop:5},
+  columns:{flexDirection:'row',alignItems:'flex-start',gap:26},
+ group:{borderRadius:20,backgroundColor:'#22262B',borderWidth:1,borderColor:'rgba(255,255,255,.07)',overflow:'hidden'},
  item:{flexDirection:'row',alignItems:'center',gap:14,borderBottomWidth:1,borderBottomColor:'rgba(42,242,208,.09)',paddingVertical:15,paddingHorizontal:16},
  itemIcon:{width:42,height:42,backgroundColor:'rgba(42,242,208,.1)',borderRadius:13,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(42,242,208,.2)'},
  itemBody:{flex:1,minWidth:0},itemTitle:{fontSize:14.5,color:c.ink,fontWeight:'900'},itemSub:{fontSize:14,color:ink.muted,marginTop:5,lineHeight:18},
