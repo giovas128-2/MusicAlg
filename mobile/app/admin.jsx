@@ -139,7 +139,10 @@ export default function Admin(){
 
   useEffect(()=>{
     if(!ready||!token||!staffRole)return;
-    if(view==='canciones'&&can('songs:edit'))request('/genres',{token}).then(g=>setGenresList(g||[])).catch(()=>{});
+    if(view==='canciones'&&can('songs:edit')){
+      request('/genres',{token}).then(g=>setGenresList(g||[])).catch(()=>{});
+      request('/artists',{token}).then(a=>setArtistOptions(a||[])).catch(()=>{});
+    }
     if(view==='albumes'&&can('albums:manage'))request('/admin/artists',{token}).then(a=>setArtistOptions((a||[]).filter(x=>x.estado!=='suspendido'))).catch(()=>{});
   },[ready,token,staffRole,view,refresh]);
 
@@ -210,7 +213,7 @@ export default function Admin(){
   function newArtistRecord(){setEditArtist({nombreArtistico:'',pais:'',estilosTexto:'',descripcion:''});setEditAlbum(null);setEditSong(null);setError('');setNotice('');}
   function newAlbumRecord(){setEditAlbum({nombre:'',anioTexto:String(new Date().getFullYear()),descripcion:'',tipo:'album',artistaSel:''});setEditArtist(null);setEditSong(null);setError('');setNotice('');}
   function editSongRecord(song){
-    setEditSong({...song,generoSel:String(song.generoId?._id||song.generoId||'')});
+    setEditSong({...song,artistaSel:String(song.artistaId?._id||song.artistaId||''),generoSel:String(song.generoId?._id||song.generoId||'')});
     setEditArtist(null);setEditAlbum(null);setError('');setNotice('');
   }
   async function saveSong(){
@@ -218,7 +221,7 @@ export default function Admin(){
     if(!editSong.nombre?.trim()||!editSong.artistaNombre?.trim()||!editSong.generoSel)
       return setError('Escribe el título y el artista y selecciona un género.');
     const ok=await run(()=>request(`/admin/songs/${editSong._id}`,{token,method:'PATCH',body:{
-      nombre:editSong.nombre.trim(),artistaNombre:editSong.artistaNombre.trim(),generoId:editSong.generoSel,
+      nombre:editSong.nombre.trim(),artistaNombre:editSong.artistaNombre.trim(),artistaId:editSong.artistaSel||null,generoId:editSong.generoSel,
       tipo:editSong.tipo||'cancion',clasificacion:editSong.clasificacion||'todo_publico'
     }}),'Canción actualizada.');
     if(ok)setEditSong(null);
@@ -464,7 +467,16 @@ export default function Admin(){
           <View style={[styles.columns,tablet&&{flexDirection:'row'}]}>
             <View style={styles.column}>
               <Field label="Nombre de la canción *" value={editSong.nombre||''} onChangeText={v=>setEditSong(x=>({...x,nombre:v}))}/>
-              <Field label="Artista *" value={editSong.artistaNombre||''} onChangeText={v=>setEditSong(x=>({...x,artistaNombre:v}))}/>
+              <Field label="Artista *" value={editSong.artistaNombre||''} onChangeText={v=>setEditSong(x=>({...x,artistaNombre:v,artistaSel:''}))}/>
+              <Label>Vincular con un perfil registrado (opcional)</Label>
+              <Text style={styles.itemDescription}>Las canciones vinculadas y publicadas aparecerán en el perfil del artista. Verifica previamente los derechos de la grabación.</Text>
+              <View style={styles.actions}>
+                <Press compact secondary={!!editSong.artistaSel} onPress={()=>setEditSong(x=>({...x,artistaSel:''}))}>Sin vincular</Press>
+                {artistOptions.map(a=><Press key={a._id} compact secondary={String(editSong.artistaSel)!==String(a._id)}
+                  onPress={()=>setEditSong(x=>({...x,artistaSel:String(a._id),artistaNombre:a.nombreArtistico}))}>
+                  {a.nombreArtistico}
+                </Press>)}
+              </View>
             </View>
             <View style={styles.column}>
               <Label>Género *</Label>
