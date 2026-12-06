@@ -6,7 +6,7 @@ import {useSession} from '../../src/session';
 import {useMusicPlayer} from '../../src/player';
 import {request} from '../../src/api';
 import {MusicScreen} from '../../src/ui';
-import {Cover,Section,AlbumTile,SongLine,EmptyPanel,ErrorText,Hoverable,GradientButton,OutlineButton,Pill,ink} from '../../src/design';
+import {Cover,Section,AlbumTile,SongLine,EmptyPanel,ErrorText,Hoverable,GradientButton,OutlineButton,Pill,ink,mediaUrl} from '../../src/design';
 import Icon from '../../src/icons';
 import {colors as c} from '../../src/theme';
 
@@ -96,7 +96,7 @@ export default function ArtistDetail(){
     {!!notice&&<Text style={styles.notice}>{notice}</Text>}
     {!!artist&&<>
       <View style={styles.hero}>
-        {artist.fotoUrl&&<Image source={{uri:artist.fotoUrl}} resizeMode="cover" style={styles.heroBackdrop}/>}
+        {artist.fotoUrl&&<Image source={{uri:mediaUrl(artist.fotoUrl)}} resizeMode="cover" style={styles.heroBackdrop}/>}
         <LinearGradient colors={['rgba(21,53,51,.88)','rgba(13,22,26,.96)','#131619']}
           start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
         <View style={[styles.heroInner,wide&&styles.heroWide]}>
