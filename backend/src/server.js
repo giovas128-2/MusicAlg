@@ -61,6 +61,7 @@ app.use('/api/artist-logos',express.static(logoDir,{
 }));
 function artistForClient(record,req){
   const artist=record?.toObject?record.toObject():{...record};
+  delete artist.fotoKey; // Nunca exponer la clave privada de B2 en la API.
   const slug=artist.slug;
   if(!artist.fotoUrl&&typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(portraitDir,slug+'.png'))){
     // req.host keeps localhost for desktop or the LAN IPv4 used by physical Android.
