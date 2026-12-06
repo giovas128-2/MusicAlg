@@ -45,13 +45,16 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: https://guitarixta.alwaysdata.net/musicalg-api/api
         run: npx expo export --platform web
-      - name: Verificar página generada
-        run: test -f mobile/dist/index.html
+      - name: Preparar rutas internas para Alwaysdata
+        run: cp mobile/deploy/.htaccess mobile/dist/.htaccess
+      - name: Verificar página y rutas generadas
+        run: test -f mobile/dist/index.html && test -f mobile/dist/.htaccess
       - name: Descargar web lista para publicar
         uses: actions/upload-artifact@v4
         with:
           name: musicalg-web-alwaysdata
           path: mobile/dist/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
       - name: Comprobar bundle Android
