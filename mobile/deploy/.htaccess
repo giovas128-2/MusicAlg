@@ -1,0 +1,5 @@
+# MusicAlg - Expo Web (single-page app) bajo /musicalg/.
+# Los recursos existentes se sirven normalmente; las rutas internas
+# como /musicalg/search o /musicalg/song/ID vuelven a index.html.
+DirectoryIndex index.html
+FallbackResource /musicalg/index.html
