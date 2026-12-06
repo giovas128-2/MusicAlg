@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 function client() {
@@ -50,6 +50,26 @@ export async function subirPortada(file,userId){
 export async function obtenerPortada(key){
   const response=await client().send(new GetObjectCommand({Bucket:process.env.B2_BUCKET,Key:key}));
   return {body:response.Body,mime:response.ContentType||'application/octet-stream',size:response.ContentLength};
+}
+
+// Retratos de artistas: 500 KB como máximo para proteger cuota de B2.
+export async function subirFotoArtista(file,artistaId){
+  if(!file) {const e=new Error('Selecciona una foto.');e.status=400;throw e;}
+  const type=coverTypes[file.mimetype];
+  if(!type||!type.valid(file.buffer)||file.size>500*1024){
+    const e=new Error('Foto no válida: JPG, PNG o WEBP de máximo 500 KB.');e.status=400;throw e;
+  }
+  const key=`artistas/${String(artistaId)}/${randomUUID()}.${type.ext}`;
+  await client().send(new PutObjectCommand({
+    Bucket:process.env.B2_BUCKET,Key:key,Body:file.buffer,ContentType:file.mimetype,
+    CacheControl:'public, max-age=900'
+  }));
+  return key;
+}
+export async function eliminarFotoArtista(key,artistaId){
+  // Solo se permite eliminar retratos dentro de la carpeta de este artista.
+  if(typeof key!=='string'||!key.startsWith(`artistas/${String(artistaId)}/`))return;
+  await client().send(new DeleteObjectCommand({Bucket:process.env.B2_BUCKET,Key:key}));
 }
 
 export async function crearEnlaceTemporal(key) {
