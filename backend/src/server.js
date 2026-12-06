@@ -15,7 +15,7 @@ import multer from 'multer';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { Usuario, Empleado, Genero, Artista, ArtistaSeguido, Album, Cancion, ReferenciaMusical, Playlist, Favorito, Historial, Notificacion, Solicitud, Bitacora, QRCancion } from './models.js';
-import { subirAudio, crearEnlaceTemporal, subirPortada, obtenerPortada } from './storage.js';
+import { subirAudio, crearEnlaceTemporal, subirPortada, obtenerPortada, subirFotoArtista, eliminarFotoArtista } from './storage.js';
 
 for (const k of ['MONGODB_URI','JWT_SECRET']) {
   if (!process.env[k] || process.env[k].startsWith('REEMPLAZAR')) throw new Error(`Configura ${k} en backend/.env`);
@@ -62,12 +62,12 @@ app.use('/api/artist-logos',express.static(logoDir,{
 function artistForClient(record,req){
   const artist=record?.toObject?record.toObject():{...record};
   const slug=artist.slug;
-  if(typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(portraitDir,slug+'.png'))){
+  if(!artist.fotoUrl&&typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(portraitDir,slug+'.png'))){
     // req.host keeps localhost for desktop or the LAN IPv4 used by physical Android.
-    artist.fotoUrl=`${req.protocol}://${req.get('host')}/api/artist-photos/${slug}.png`;
+    artist.fotoUrl=`/api/artist-photos/${slug}.png`;
   }
   if(typeof slug==='string' && /^[a-z0-9-]+$/.test(slug) && existsSync(join(logoDir,slug+'.png'))){
-    artist.logoUrl=`${req.protocol}://${req.get('host')}/api/artist-logos/${slug}.png`;
+    artist.logoUrl=`/api/artist-logos/${slug}.png`;
   }
   return artist;
 }
@@ -164,6 +164,15 @@ app.get('/api/auth/me',auth,asyncRoute(async(req,res)=>res.json({user:await publ
 app.get('/api/genres',asyncRoute(async(_req,res)=>res.json(await Genero.find({activo:true}).sort({nombre:1}).lean())));
 // Listener discovery uses MusicAlg's own authorized catalog.
 // No external streaming provider or placeholder data is injected.
+// Retratos: el bucket es privado y se entrega una imagen por la API con caché.
+app.get('/api/artists/:id/photo',asyncRoute(async(req,res)=>{
+  const artist=await Artista.findOne({_id:asId(req.params.id),estado:'activo'}).select('+fotoKey').lean();
+  if(!artist?.fotoKey)fail('Foto de artista no disponible.',404);
+  const {body,mime,size}=await obtenerPortada(artist.fotoKey);
+  res.type(mime).set('Cross-Origin-Resource-Policy','cross-origin').set('Cache-Control','public, max-age=900');
+  if(size!=null)res.set('Content-Length',String(size));
+  await pipeline(body,res);
+}));
 app.get('/api/artists',auth,asyncRoute(async(req,res)=>{
   const artists=await Artista.find({estado:'activo'}).select('nombreArtistico descripcion fotoUrl slug pais estilos generos').sort({nombreArtistico:1}).limit(100).lean();
   res.json(artists.map(a=>artistForClient(a,req)));
@@ -403,6 +412,29 @@ app.get('/api/admin/artists',auth,canAny('artists:manage','stats:view'),asyncRou
   const artists=await Artista.find().select('nombreArtistico slug descripcion pais estilos fotoUrl estado')
     .sort({nombreArtistico:1}).limit(300).lean();
   res.set('Cache-Control','no-store').json(artists.map(item=>artistForClient(item,req)));
+}));
+const artistPhotoUpload=multer({
+  storage:multer.memoryStorage(),
+  limits:{fileSize:500*1024,files:1},
+  fileFilter(_req,file,cb){
+    if(file.fieldname==='photo'&&['image/jpeg','image/png','image/webp'].includes(file.mimetype))return cb(null,true);
+    cb(new Error('Archivo no permitido. Foto: JPG, PNG o WEBP.'));
+  }
+});
+app.post('/api/admin/artists/:id/photo',auth,can('artists:manage'),artistPhotoUpload.single('photo'),asyncRoute(async(req,res)=>{
+  if(!req.file)fail('Selecciona una fotografía.');
+  const id=asId(req.params.id);
+  const artist=await Artista.findById(id).select('+fotoKey');
+  if(!artist)fail('Artista no encontrado.',404);
+  const oldKey=artist.fotoKey;
+  const newKey=await subirFotoArtista(req.file,id);
+  artist.fotoKey=newKey;
+  artist.fotoUrl=`/api/artists/${String(id)}/photo?v=${Date.now()}`;
+  try {await artist.save();}
+  catch(err){await eliminarFotoArtista(newKey,id).catch(()=>{});throw err;}
+  await audit(req.user,'actualizar_foto','artistas',artist._id);
+  if(oldKey&&oldKey!==newKey)await eliminarFotoArtista(oldKey,id).catch(err=>console.warn('No se pudo retirar foto anterior:',err?.message));
+  res.set('Cache-Control','no-store').json({ok:true,artist:artistForClient(artist,req)});
 }));
 app.post('/api/admin/artists',auth,can('artists:manage'),asyncRoute(async(req,res)=>{
   const fields=schemaCheck(artistCreateSchema,req.body);
