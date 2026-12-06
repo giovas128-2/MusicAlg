@@ -234,7 +234,7 @@ export default function MyMusic(){
          </View>
          {input('artistaNombre',form.artistaId?'Artista seleccionado':'Artista *',
            'Nombre artístico',{editable:!form.artistaId})}
-         {!!form.artistaId&&<Text style={styles.artistLinked}>✓ Este perfil quedará vinculado tras la revisión administrativa.</Text>
+         {!!form.artistaId&&<Text style={styles.artistLinked}>✓ Este perfil quedará vinculado tras la revisión administrativa.</Text>}
          <Text style={styles.fieldLabel}>Género musical *</Text>
          <View style={styles.choices}>{genres.map(g=><Pill key={g._id} label={g.nombre} active={form.generoId===g._id} onPress={()=>set('generoId',g._id)}/>)}</View>
          <Text style={styles.fieldLabel}>Tipo de canción</Text>
