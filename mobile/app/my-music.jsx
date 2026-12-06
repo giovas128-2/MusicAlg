@@ -12,14 +12,14 @@ import {colors as c,gradients} from '../src/theme';
 
 const types=[['cancion','Canción'],['instrumental','Instrumental'],['remix','Remix'],['en_vivo','En vivo']];
 const ratings=[['todo_publico','Todo público'],['explicita','Explícita']];
-const initial={nombre:'',artistaNombre:'',generoId:'',duracion:'180',licencia:'',tipo:'cancion',clasificacion:'todo_publico'};
+const initial={nombre:'',artistaNombre:'',artistaId:'',generoId:'',duracion:'180',licencia:'',tipo:'cancion',clasificacion:'todo_publico'};
 const statuses=['Todas','Pendientes','Publicadas','Desactivadas'];
 
 export default function MyMusic(){
  const {token,user,ready}=useSession();
  const {width}=useWindowDimensions();
  const desktop=width>=1000;
- const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]);
+ const [songs,setSongs]=useState([]),[genres,setGenres]=useState([]),[artists,setArtists]=useState([]);
  const [status,setStatus]=useState('Todas'),[editing,setEditing]=useState(null),[form,setForm]=useState(initial);
  const [file,setFile]=useState(null),[coverFile,setCoverFile]=useState(null),[coverPreview,setCoverPreview]=useState(null);
  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
@@ -38,9 +38,14 @@ export default function MyMusic(){
  const load=useCallback(()=>{
    if(!token||user?.rol!=='usuario')return;
    let active=true;setLoading(true);
-   Promise.all([request('/me/songs',{token}),request('/genres',{token})])
-     .then(([songs,genres])=>{if(active){setSongs(songs||[]);setGenres(genres||[]);}})
-     .catch(e=>{if(active)setError(e.message)})
+   Promise.allSettled([request('/me/songs',{token}),request('/genres',{token}),request('/artists',{token})])
+     .then(results=>{
+       if(!active)return;
+       if(results[0].status==='fulfilled')setSongs(results[0].value||[]);
+       else setError(results[0].reason?.message||'No se pudieron cargar tus canciones.');
+       if(results[1].status==='fulfilled')setGenres(results[1].value||[]);
+       if(results[2].status==='fulfilled')setArtists(results[2].value||[]);
+     })
      .finally(()=>{if(active)setLoading(false)});
    return()=>{active=false;};
  },[token,user?.rol]);
@@ -51,10 +56,13 @@ export default function MyMusic(){
    (status==='Publicadas'&&s.estado==='publicada')||(status==='Desactivadas'&&s.estado==='desactivada'));
  function edit(song){
    setError('');setNotice('');setEditing(song._id);setFile(null);setCoverFile(null);setConfirmed(false);
-   setForm({nombre:song.nombre||'',artistaNombre:song.artistaNombre||'',generoId:String(song.generoId?._id||song.generoId||''),
+   setForm({nombre:song.nombre||'',artistaNombre:song.artistaNombre||'',artistaId:String(song.artistaId?._id||song.artistaId||''),generoId:String(song.generoId?._id||song.generoId||''),
      duracion:String(song.duracion||180),licencia:song.licencia||'',tipo:song.tipo||'cancion',clasificacion:song.clasificacion||'todo_publico'});
  }
  function clear(){setEditing(null);setForm(initial);setFile(null);setCoverFile(null);setConfirmed(false);setError('');setNotice('');}
+ function selectArtist(artist){
+   setForm(current=>artist?{...current,artistaId:String(artist._id),artistaNombre:artist.nombreArtistico}:{...current,artistaId:''});
+ }
  async function pick(){
    setError('');
    try{
@@ -97,7 +105,7 @@ export default function MyMusic(){
    try{
      if(editing){
        await request(`/me/songs/${editing}`,{token,method:'PATCH',body:{
-         nombre:form.nombre.trim(),artistaNombre:form.artistaNombre.trim(),generoId:form.generoId,
+         nombre:form.nombre.trim(),artistaNombre:form.artistaNombre.trim(),artistaId:form.artistaId||null,generoId:form.generoId,
          tipo:form.tipo,clasificacion:form.clasificacion
        }});
        setNotice('Cambios guardados. Si la canción estaba publicada, puede volver a revisión.');
@@ -133,7 +141,7 @@ export default function MyMusic(){
  function input(key,label,hint,opts={}){
    return <View key={key} style={styles.field}><Text style={styles.fieldLabel}>{label}</Text>
      <TextInput style={styles.input} placeholder={hint} placeholderTextColor={c.muted}
-       keyboardType={opts.numeric?'numeric':'default'} value={form[key]} onChangeText={value=>set(key,value)}/></View>;
+       keyboardType={opts.numeric?'numeric':'default'} editable={opts.editable!==false} value={form[key]} onChangeText={value=>set(key,value)}/></View>;
  }
  const counts={Todas:songs.length,Pendientes:songs.filter(s=>s.estado==='pendiente').length,
    Publicadas:songs.filter(s=>s.estado==='publicada').length,Desactivadas:songs.filter(s=>s.estado==='desactivada').length};
@@ -217,7 +225,16 @@ export default function MyMusic(){
            </View>
          </View>
          {input('nombre','Nombre de la canción *','Escribe el título')}
-         {input('artistaNombre','Artista *','Nombre artístico')}
+         <Text style={styles.fieldLabel}>Vincular a un artista de MusicAlg (opcional)</Text>
+         <Text style={styles.artistHint}>Selecciona un perfil registrado para que la grabación aparezca allí cuando sea aprobada. Elegir un artista no acredita derechos sobre su música.</Text>
+         <View style={styles.choices}>
+           <Pill label="Sin vincular" active={!form.artistaId} onPress={()=>selectArtist(null)}/>
+           {artists.map(artist=><Pill key={artist._id} label={artist.nombreArtistico}
+             active={form.artistaId===String(artist._id)} onPress={()=>selectArtist(artist)}/>)}
+         </View>
+         {input('artistaNombre',form.artistaId?'Artista seleccionado':'Artista *',
+           'Nombre artístico',{editable:!form.artistaId})}
+         {!!form.artistaId&&<Text style={styles.artistLinked}>✓ Este perfil quedará vinculado tras la revisión administrativa.</Text>
          <Text style={styles.fieldLabel}>Género musical *</Text>
          <View style={styles.choices}>{genres.map(g=><Pill key={g._id} label={g.nombre} active={form.generoId===g._id} onPress={()=>set('generoId',g._id)}/>)}</View>
          <Text style={styles.fieldLabel}>Tipo de canción</Text>
@@ -248,6 +265,8 @@ export default function MyMusic(){
  </MusicScreen>;
 }
 const styles=StyleSheet.create({
+ artistHint:{fontSize:13,color:'#A8B9B6',lineHeight:19,marginBottom:10},
+ artistLinked:{fontSize:13,color:c.aqua,fontWeight:'800',marginTop:-4,marginBottom:11},
  summary:{flexDirection:'row',alignItems:'center',gap:16,flexWrap:'wrap',backgroundColor:'#08191B',borderWidth:1,borderColor:'rgba(42,242,208,.3)',padding:20,borderRadius:24,marginBottom:24,overflow:'hidden'},
  summaryIcon:{width:58,height:58,borderRadius:16,alignItems:'center',justifyContent:'center'},
  summaryTitle:{fontWeight:'900',fontSize:17,color:c.ink},summarySub:{fontSize:14,color:ink.muted,lineHeight:18,marginTop:6},
