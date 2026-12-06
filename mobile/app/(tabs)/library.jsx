@@ -56,7 +56,16 @@ export default function Library(){
   }
   const visible=tab==='Playlists'?playlists:tab==='Favoritos'?favorites:tab==='Álbumes'?albums:recent;
   return <MusicScreen innerMaxWidth={1190}>
-    <PageTitle eyebrow="TU ESPACIO PERSONAL" title="Mi biblioteca" subtitle="Tus canciones favoritas, listas y álbumes en un solo lugar."/>
+    <View style={styles.libraryHero}>
+      <LinearGradient colors={['#41345F','#283D47','#172124']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+      <View style={styles.libraryHeroGlow}/>
+      <View style={{flex:1,minWidth:0}}>
+        <Text style={styles.libraryEyebrow}>TU ESPACIO PERSONAL</Text>
+        <Text style={styles.libraryHeroTitle}>Tu biblioteca</Text>
+        <Text style={styles.libraryHeroSub}>Tus playlists, favoritos y artistas, organizados a tu manera.</Text>
+      </View>
+      <View style={styles.libraryArt}><Icon name="library" size={48} color={c.aqua}/></View>
+    </View>
     <View style={styles.statsRow}>
       {[['music',playlists.length,'Playlists'],['heart',favorites.length,'Favoritas'],['mic',followedArtists.length,'Artistas'],['clock',recent.length,'Recientes']].map(([icon,n,label])=>
         <View key={label} style={styles.stat}><Icon name={icon} size={18} color={c.aqua}/><Text style={styles.statNumber}>{n}</Text><Text style={styles.statLabel}>{label}</Text></View>)}
@@ -124,12 +133,21 @@ export default function Library(){
   </MusicScreen>;
 }
 const styles=StyleSheet.create({
+  libraryHero:{flexDirection:'row',alignItems:'center',gap:14,marginBottom:27,
+    minHeight:196,padding:27,borderRadius:23,overflow:'hidden',borderWidth:1,borderColor:'rgba(255,255,255,.08)'},
+  libraryHeroGlow:{position:'absolute',width:320,height:320,borderRadius:160,right:-95,top:-130,
+    borderWidth:1,borderColor:'rgba(255,255,255,.13)'},
+  libraryEyebrow:{color:'#BEF5E7',fontSize:11,fontWeight:'900',letterSpacing:2},
+  libraryHeroTitle:{color:c.ink,fontWeight:'900',fontSize:37,letterSpacing:-1.1,marginTop:8},
+  libraryHeroSub:{color:'#DBE2E1',fontSize:14,marginTop:8,lineHeight:21,maxWidth:480},
+  libraryArt:{height:96,width:96,borderRadius:24,backgroundColor:'rgba(8,21,25,.37)',
+    alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(107,245,207,.22)'},
   tabs:{flexDirection:'row',flexWrap:'wrap',gap:3,marginBottom:25},
   statsRow:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10,marginBottom:22,marginTop:-8},
-  stat:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:9,paddingHorizontal:14,borderRadius:16,backgroundColor:'rgba(255,255,255,.04)',borderWidth:1,borderColor:'rgba(42,242,208,.16)'},
+  stat:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,paddingHorizontal:14,borderRadius:14,backgroundColor:'#25292D',borderWidth:1,borderColor:'rgba(255,255,255,.07)'},
   statNumber:{color:c.ink,fontWeight:'900',fontSize:15},statLabel:{color:ink.muted,fontSize:14,fontWeight:'700'},
   artistFollowGrid:{flexDirection:'row',flexWrap:'wrap',gap:13},
-  artistFollowCard:{backgroundColor:'rgba(29,33,38,.8)',borderRadius:18,borderWidth:1,borderColor:'rgba(42,242,208,.16)',padding:15,flexDirection:'row',alignItems:'center',gap:17,flexBasis:'44%',flexGrow:1,minWidth:238},
+  artistFollowCard:{backgroundColor:'#25292D',borderRadius:18,borderWidth:1,borderColor:'rgba(255,255,255,.08)',padding:15,flexDirection:'row',alignItems:'center',gap:17,flexBasis:'44%',flexGrow:1,minWidth:238},
   artistFollowArtwork:{position:'relative',paddingRight:8,paddingBottom:7},
   artistFollowLogo:{position:'absolute',right:0,bottom:0},
   artistFollowName:{fontSize:15,fontWeight:'900',color:c.ink},
